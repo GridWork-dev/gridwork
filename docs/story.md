@@ -39,7 +39,7 @@ through `gw`. The Flow view stays empty in the published 0.0.3 release. The bug 
 
 `gwk-cert` reads an exported event stream and reports which entries break GridWork's rules. It checks sequence order, versions, legal state changes, changes after a final state, duplicate retry keys, and payload size.
 
-The [state tables](../crates/gwk-domain/src/fsm.rs) specify every legal move. The checker [uses those same tables](../crates/gwk-cert/src/check.rs#L115) and treats a state as final when it has no outgoing move. The existing stream suite has 36 cases, including deliberately broken streams and a check for look-alike letters in aggregate names. The [invalid-stream fixture test](../crates/gwk-cert/tests/stream.rs) also checks the three documented findings and the exit code.
+The [state tables](../crates/gwk-domain/src/fsm.rs) specify every legal move. The checker [uses those same tables](../crates/gwk-cert/src/check.rs#L115) and treats a state as final when it has no outgoing move. The stream suite has 37 active tests, including deliberately broken streams and a check for look-alike letters in aggregate names. The [invalid-stream fixture test](../crates/gwk-cert/tests/stream.rs) also checks the three documented findings and the exit code.
 
 ```sh
 cargo run --locked -p gwk-cert -- crates/gwk-cert/fixtures/valid-stream.json
@@ -78,7 +78,7 @@ cargo run --locked -p gwk-cert -- crates/gwk-cert/fixtures/invalid-stream.json
 gwk-cert: NOT certified — 3 events, 3 finding(s)
 ```
 
-It understands only this project's event format. It verifies that the stream kept the rules. It cannot tell whether the stream is genuine.
+It understands only this project's event format. It has one important gap. The checker still checks event format, sequence, versions, and duplicate retry keys. It checks moves only when event names end in `_state_changed`, so `task_transitioned` moves go unchecked. GridWork's own kernel writes names like that one, so a wrong move in a log exported from this kernel goes unnoticed. That kernel also starts messages with `message_sent` and commands with `command_issued`, which the checker reports as missing creation events. It also cannot tell whether a stream is genuine.
 
 ## How it was built and checked
 

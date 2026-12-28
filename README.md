@@ -75,7 +75,9 @@ gwk-cert: NOT certified — 3 events, 3 finding(s)
 
 </details>
 
-The [fixed tables](crates/gwk-domain/src/fsm.rs) in `gwk-domain` define the legal moves. A state is final when no move leaves it. The existing stream suite's 36 cases include deliberate rule violations, and the checker catches common look-alike letters in names such as `task` and `message`. It only understands GridWork's event format. A clean result proves that the stream followed the rules. It cannot prove that the stream is genuine.
+The [fixed tables](crates/gwk-domain/src/fsm.rs) in `gwk-domain` define the legal moves. A state is final when no move leaves it. The stream suite's 37 active tests include deliberate rule violations, and the checker catches common look-alike letters in names such as `task` and `message`. It only understands GridWork's event format.
+
+It has one important gap. The checker still checks event format, sequence, versions, and duplicate retry keys. It checks moves only when event names end in `_state_changed`, so `task_transitioned` moves go unchecked. GridWork's own kernel writes names like that one, so a wrong move in a log exported from this kernel goes unnoticed. That kernel also starts messages with `message_sent` and commands with `command_issued`, which the checker reports as missing creation events. Use it on streams that follow the names in the sample files. Even there, a clean result does not prove that the stream is genuine.
 
 ## Try the kernel and console
 

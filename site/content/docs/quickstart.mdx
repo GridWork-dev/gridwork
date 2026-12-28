@@ -3,7 +3,7 @@ title: Run GridWork today
 description: Certify a sample stream, install the gw CLI, initialize a PostgreSQL 16 kernel, and understand the current limits.
 ---
 
-{/* curated-from: README.md sha256=e19ebb810d6cadeb6c202fcd436f31d7d73a6dfebdd45130ae5ba45de6e65729 */}
+{/* curated-from: README.md sha256=1f338d35565cb7434a811ab20d28ace40111daf27c6c32730f88fe92d09fd507 */}
 
 ## Before you clone
 
@@ -35,8 +35,10 @@ human summary is written to stderr. Exit `0` means certified, `1` means findings
 and `2` means usage error. It takes one file path and has no flags, so `--help` is
 read as a filename.
 
-The checker understands GridWork's event format. It can tell whether the stream
-followed the rules. It cannot tell whether the stream is genuine.
+The checker only understands GridWork's event format. It has one important gap: it
+checks moves only when event names end in `_state_changed`. GridWork's own kernel
+writes names such as `task_transitioned`, so a wrong move in a log exported from this
+kernel goes unnoticed. It also cannot tell whether a stream is genuine.
 
 Install the same checker without a clone with `cargo install gwk-cert`; its sample
 stream is included under `fixtures/` in the unpacked published crate.

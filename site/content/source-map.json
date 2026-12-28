@@ -3,7 +3,7 @@
   "pages": [
     {
       "destination": "content/docs/index.mdx",
-      "sha256": "186b1ab812004698c881235e2c92e83cd396d8eed67bff0f39a6c3a8699ed0f2",
+      "sha256": "dac366dd4e6209936b738a897d60c35b9ac3e093a9fd033013c9a7271489aec3",
       "sources": [
         {
           "path": "README.md"
@@ -12,7 +12,7 @@
     },
     {
       "destination": "content/docs/quickstart.mdx",
-      "sha256": "ec12caf34a1d2c8d77c904a4222e9baffdd1133e07d27d03a055f8691ab6d431",
+      "sha256": "6dec3e1f5baa471b98a3080cdf467ebbaf78e59b970989c5850220690e30286d",
       "sources": [
         {
           "path": "README.md"
@@ -30,7 +30,7 @@
     },
     {
       "destination": "content/docs/protocol.mdx",
-      "sha256": "846b247cf42542961a3e8bae53255986bb56b3b1f9338e5d592063c2feb09147",
+      "sha256": "c48002af22f6dce68bcede06d6efabb6b43440c3393e3663669601711050e666",
       "sources": [
         {
           "path": "docs/protocol.md"
