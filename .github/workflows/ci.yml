@@ -461,7 +461,7 @@ jobs:
       # and fingerprint are wiped, so the zig build reruns on THIS machine
       # from the cached source tree and package graph.
       - name: never reuse a machine-tuned engine lib from cache
-        run: rm -rf target/debug/build/libghostty-vt-sys-* target/debug/.fingerprint/libghostty-vt-sys-*
+        run: rm -rf target/debug/build/libghostty-vt-sys* target/debug/.fingerprint/libghostty-vt-sys*
       # Registry crates come down here, with the network, exactly as every other
       # job gets them. Populating a package cache is not a build.
       #
@@ -730,7 +730,7 @@ jobs:
       # Same reason as the `pty` job: the zig-built engine lib is native-CPU
       # tuned and must not cross runners inside the rust cache.
       - name: never reuse a machine-tuned engine lib from cache
-        run: rm -rf target/debug/build/libghostty-vt-sys-* target/debug/.fingerprint/libghostty-vt-sys-*
+        run: rm -rf target/debug/build/libghostty-vt-sys* target/debug/.fingerprint/libghostty-vt-sys*
       - name: fetch registry dependencies
         run: cargo fetch --locked
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

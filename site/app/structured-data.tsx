@@ -1,12 +1,7 @@
 import { SITE_ORIGIN, absolute } from "@/lib/site-url";
 
-// schema.org JSON-LD. The entity graph roots at the GridWork Digital hub, which
-// owns the authoritative Organization and Brand nodes; this site emits
-// REFERENCE nodes carrying only @id plus what is true from here, so the two
-// surfaces reconcile on the IRI instead of racing to restate each other. The
-// hub's origin is not live yet — an @id is a name, not a fetch, so the edge is
-// correct today and resolves the day it ships. The visible footer backlink is
-// deliberately NOT here: that one waits for a page a reader can actually open.
+// The GridWork hub defines the Organization and Brand IDs. This site
+// references those same IDs so both sites describe the same entities.
 //
 // Data blocks are inert, not executable script, so the CSP's script-src does
 // not apply to them.

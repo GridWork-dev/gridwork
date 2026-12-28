@@ -57,7 +57,7 @@ These were the original targets. The table at the top records the narrower check
 
 | Engine | start | idle | error | end |
 | --- | --- | --- | --- | --- |
-| Claude Code | `system`/`init` stream message | `Stop` hook (turn finished) — **not yet adapted**, see below | `result` with subtype `error` | `result` message; `SessionEnd` hook on termination |
+| Claude Code | `system`/`init` stream message | `Stop` hook (turn finished) — **not yet adapted** | `result` with subtype `error` | `result` message; `SessionEnd` hook on termination |
 | Codex | `thread/started` notification | `thread/status/changed` → `idle` | `turn/completed` carrying `error`, or the `error` notification | `thread/closed` |
 | opencode | `session.created` event | `session.idle` event | `session.error` event | `session.deleted` event |
 

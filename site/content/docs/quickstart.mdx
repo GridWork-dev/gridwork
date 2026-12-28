@@ -3,11 +3,11 @@ title: Run GridWork today
 description: Certify a sample stream, install the gw CLI, initialize a PostgreSQL 16 kernel, and understand the current limits.
 ---
 
-{/* curated-from: README.md sha256=11f1a43b0b9b663eb83d04a8ee81e18fbeaecf914821871d80c6bc128d11a2b4 */}
+{/* curated-from: README.md sha256=e19ebb810d6cadeb6c202fcd436f31d7d73a6dfebdd45130ae5ba45de6e65729 */}
 
 ## Before you clone
 
-**Archived experiment. No longer developed.** The kernel and console shipped with integration gaps.
+**Archived experiment. No longer developed.** The kernel shipped. Five terminal views were built.
 The host forwards terminal input. The structured adapters were tested separately. See the [roadmap](./roadmap) and [engine parity](./parity).
 
 You need Rust 1.94 or newer for the stream checker. The kernel also needs
@@ -52,6 +52,9 @@ cargo install gridwork
 At 0.0.3 that installs the `gw` binary **and the console it renders** — `gwk-tui`
 reached crates.io in that release, so the five lenses come with it. Through 0.0.2 the
 same command got you the headless CLI alone.
+
+The published 0.0.3 release keeps the Flow view empty because of a bug. Build from source for the fix.
+
 Library crates use the `gwk-` prefix because the crates.io name `gw` belongs to an
 unrelated tool; the GridWork binary itself is permanently named `gw`. It still needs
 PostgreSQL 16 and the two-role setup in the walkthrough before it can run a kernel.

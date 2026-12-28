@@ -2,7 +2,7 @@
 
 One terminal for several coding agents: their screens side by side, their work in one append-only log.
 
-**Archived experiment. No longer developed.** Built July to November 2026. AI agents wrote most of the code.
+**Archived experiment. No longer developed.** Built July to September 2026, with security updates until November. AI agents wrote most of the code.
 
 The hard part was the log. Two writers can take their numbers in one order and commit in the other. A reader paging by number can then miss an event. GridWork hands out the number under a row lock held until commit. [Read the story](docs/story.md)
 
@@ -10,8 +10,8 @@ The hard part was the log. Two writers can take their numbers in one order and c
 
 ## What works
 
-The Rust contract and PostgreSQL kernel shipped with five terminal views. The binary is `gw`. The kernel records tasks, runs, worktree references and budgets.
-The kernel also stores encrypted blobs and ships a [generated TypeScript contract](contracts/bindings.ts). The archive check passed 187 PostgreSQL tests, including crash and concurrency cases. The terminal code has a [clean-room policy](CLEANROOM.md).
+The Rust contract and PostgreSQL kernel shipped. Five terminal views were built. The binary is `gw`. The kernel records tasks, runs, worktree references and budgets.
+The kernel also stores encrypted blobs and ships a [generated TypeScript contract](contracts/bindings.ts). In December 2026, 187 tests passed against PostgreSQL 16.16, including crash and concurrency cases. The terminal code has a [clean-room policy](CLEANROOM.md).
 
 The separate, unpublished PTY host starts each agent's own terminal screen
 and passes it key presses. The [control protocol harness](docs/PARITY.md)
@@ -84,6 +84,8 @@ cargo build --locked -p gridwork
 ```
 
 [Start a disposable PostgreSQL 16 kernel](docs/quickstart.md), then open the console with `gw tui`. The kernel uses separate schema-owner and runtime logins and starts sealed. The historical `cargo install gridwork` release includes the CLI and console. Use a disposable database for experiments. There is no web console.
+
+The published 0.0.3 release keeps the Flow view empty because of a bug. Build from source for the fix.
 
 ## Crates
 

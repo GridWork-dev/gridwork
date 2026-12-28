@@ -3,7 +3,7 @@ title: What the engine harness checked
 description: The cases checked against pinned engine CLIs and the original acceptance targets.
 ---
 
-{/* curated-from: docs/PARITY.md sha256=9d9ef2a7c68e98cf9ea77da93f38071978d0aaacc541821f4000a88f62b91fcc */}
+{/* curated-from: docs/PARITY.md sha256=985502f246830806d2f3265fffc20c46290c66f18c69f90f3e86909f5ebcba55 */}
 
 A local harness checked parts of three adapters against pinned CLI versions on
 2026-08-06. It did not use the kernel. Several checks pass on hand-made or empty
@@ -62,7 +62,7 @@ These were the original targets. The table at the top records the narrower check
 
 | Engine | start | idle | error | end |
 | --- | --- | --- | --- | --- |
-| Claude Code | `system`/`init` stream message | `Stop` hook (turn finished) — **not yet adapted**, see below | `result` with subtype `error` | `result` message; `SessionEnd` hook on termination |
+| Claude Code | `system`/`init` stream message | `Stop` hook (turn finished) — **not yet adapted** | `result` with subtype `error` | `result` message; `SessionEnd` hook on termination |
 | Codex | `thread/started` notification | `thread/status/changed` → `idle` | `turn/completed` carrying `error`, or the `error` notification | `thread/closed` |
 | opencode | `session.created` event | `session.idle` event | `session.error` event | `session.deleted` event |
 

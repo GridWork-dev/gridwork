@@ -2,6 +2,8 @@
 
 GridWork is an archived experiment. Start with `gwk-cert` if you only have a Rust toolchain. The kernel walkthrough needs Rust 1.94 or newer, Docker, Git, OpenSSL and Bash on Linux. Run from the root of a checkout with no existing container named `gridwork-quickstart`. The example allocates its own loopback port, database, home and socket. Use a clean shell and keep the whole block in one Bash invocation.
 
+The published 0.0.3 release keeps the Flow view empty because of a bug. The walkthrough below builds from source with the fix.
+
 ```bash
 (
   set -eu

@@ -38,7 +38,7 @@ const stages = [
     "partial",
     "The host runs terminals. A separate harness exercised adapter control.",
   ],
-  ["04", "Console", "shipped", "Five lenses over one estate: hall, work, fleet, flow, term."],
+  ["04", "Console", "five views built", "Hall, Work, Fleet, Flow and Term."],
   ["05", "Workspace", "unfinished", "Tabs, splits, and panes that attach to hosted sessions."],
   [
     "06",
@@ -236,8 +236,9 @@ export default function HomePage() {
               <code>cargo build --locked # stable Rust · msrv 1.94</code>
             </div>
             <p className="landing-install-warning">
-              <strong>Archived experiment. No longer developed.</strong> The CLI needs PostgreSQL 16
-              and separate admin and runtime roles.{" "}
+              <strong>Archived experiment. No longer developed.</strong> The published 0.0.3 release
+              keeps the Flow view empty because of a bug. Build from source for the fix. The CLI
+              needs PostgreSQL 16 and separate admin and runtime roles.{" "}
               <Link href="/docs/quickstart">Try it locally</Link>.
             </p>
           </div>
@@ -247,8 +248,8 @@ export default function HomePage() {
           <div className="landing-section-heading">
             <h2 id="truth-title">Where it actually is</h2>
             <p>
-              The kernel and console shipped. The engine host ran terminals. Full structured control
-              and the integrated Context Runtime remained unfinished.
+              The kernel shipped. Five console views were built. The engine host ran terminals. Full
+              structured control and the integrated Context Runtime remained unfinished.
             </p>
           </div>
 
@@ -265,7 +266,7 @@ export default function HomePage() {
                   The headless <code>gw</code> CLI speaks the kernel protocol.
                 </li>
                 <li>
-                  <code>gw tui</code> opens five views, including the live event log.
+                  <code>gw tui</code> opens five views. Source builds show the live event log.
                 </li>
               </ul>
             </section>
@@ -341,7 +342,7 @@ export default function HomePage() {
           </ol>
 
           <div className="landing-principles">
-            <h3>Principles that won&apos;t move</h3>
+            <h3>Principles it was built on</h3>
             <ul>
               <li>The console reads projections from the append-only log.</li>
               <li>The kernel is the sole writer; clients are thin.</li>
@@ -357,7 +358,10 @@ export default function HomePage() {
         <section className="landing-provenance landing-shell" aria-labelledby="provenance-title">
           <div className="landing-section-heading">
             <h2 id="provenance-title">How it was built</h2>
-            <p>AI agents wrote most of the code.</p>
+            <p>
+              Built July to September 2026, with security updates until November. AI agents wrote
+              most of the code.
+            </p>
           </div>
 
           <p className="landing-section-route">
@@ -474,7 +478,7 @@ export default function HomePage() {
             <span>
               by{" "}
               <a href="https://gridwork.dev" rel="noreferrer">
-                GridWork Digital
+                GridWork
               </a>
             </span>
           </p>

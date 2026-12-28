@@ -3,7 +3,7 @@
   "pages": [
     {
       "destination": "content/docs/index.mdx",
-      "sha256": "a2f7009fe805ce0c1950d401a67ca71c8ed5c706be0960eae4c08b9ae8e2bee8",
+      "sha256": "186b1ab812004698c881235e2c92e83cd396d8eed67bff0f39a6c3a8699ed0f2",
       "sources": [
         {
           "path": "README.md"
@@ -12,7 +12,7 @@
     },
     {
       "destination": "content/docs/quickstart.mdx",
-      "sha256": "39d23f5f256302cdd417af850c1e103e465f8d63e85d8e6caca6365848af3db0",
+      "sha256": "ec12caf34a1d2c8d77c904a4222e9baffdd1133e07d27d03a055f8691ab6d431",
       "sources": [
         {
           "path": "README.md"
@@ -39,7 +39,7 @@
     },
     {
       "destination": "content/docs/parity.mdx",
-      "sha256": "9ffa21f9b24420c595bdfe421e9bd595a5ffdf25e92ca9288e9c3929c33e70fb",
+      "sha256": "d829f01b6b42d876963ed02905d0887a624013e7bc8b3fb45ef8c3cc8dec54bc",
       "sources": [
         {
           "path": "docs/PARITY.md"
@@ -105,7 +105,7 @@
     },
     {
       "destination": "content/docs/roadmap.mdx",
-      "sha256": "6ce3a787a7883f8a3936146e25bcf50ff72b8d5c6a9a7e6c263f3250565ed1c7",
+      "sha256": "2398cb2276c70901fc2937db7fedf2a6068cc87ee8779b4c95a36fe74ad02e49",
       "sources": [
         {
           "path": "ROADMAP.md"

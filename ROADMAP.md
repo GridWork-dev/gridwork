@@ -41,7 +41,7 @@ The shared language everything else speaks. Seven crates were published at 0.0.3
   stable exit codes and canonical JSON when piped
 
 Tested against PostgreSQL 16, including crash, race and process-boundary
-cases, with the performance envelope measured and receipted per run.
+cases. A performance test exists. No current results are published.
 
 ## 3 · Engines *(host wired, structured control incomplete)*
 
@@ -53,6 +53,7 @@ cases, with the performance envelope measured and receipted per run.
 ## 4 · Console *(five views built)*
 
 - Hall, Work, Fleet, Flow and Term use kernel projections or event subscriptions.
+- After a lost connection, Flow can warn about duplicate events that it does not show twice.
 
 - A recording format, decoder and replay panel exist. They were never connected.
 
