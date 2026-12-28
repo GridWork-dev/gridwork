@@ -7,6 +7,7 @@
     "build": "bun test && bun run assets:sync && bun run check:docs && next build",
     "check:docs": "bun scripts/check-doc-freshness.ts",
     "check:tokens": "bun run tools/design-tokens/index.ts tokens.config.json",
+    "check:links": "bun scripts/check-local-links.ts",
     "knip": "knip",
     "parity": "bun scripts/parity.ts",
     "test": "bun test",
