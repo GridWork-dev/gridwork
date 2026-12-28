@@ -1,7 +1,7 @@
 //! The normalization layer three unrelated protocols converge on.
 //!
-//! Three engines, three protocols: one real ACP client and two vendor wires
-//! that share nothing with it or with each other. What they DO share is what
+//! The OpenCode adapter builds ACP settings and opens no ACP connection.
+//! The adapters share normalized event types. What they DO share is what
 //! `docs/PARITY.md` requires of all three, and this module is that requirement
 //! expressed as types instead of as prose.
 //!
@@ -26,8 +26,7 @@
 //! to implement. Standing up the connection it tags would mean running an ACP
 //! endpoint inside each vendor adapter and speaking JSON-RPC to ourselves,
 //! which buys wire convergence and not the type convergence the parity harness
-//! needed. The SDK dependency stays where a real ACP wire is spoken:
-//! `gwk-adapter-opencode`, and nowhere else.
+//! needed. Only `gwk-adapter-opencode` uses the SDK settings types.
 //!
 //! # What it buys
 //!

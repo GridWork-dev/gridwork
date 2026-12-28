@@ -11,26 +11,12 @@ set -euo pipefail
 
 base_patterns='/home/[a-z0-9_-]+/|/Users/[a-z0-9_-]+/|100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9]+|_(TOKEN|SECRET|API_KEY|PASSWORD)=[^[:space:]]|BEGIN [A-Z ]*PRIVATE KEY|claude\.ai/code/session_'
 
-# Internal planning ids. Each of these shapes points into a private planning ledger that
-# a reader of this repo cannot open:
-#   - ruling ids (R1 to R999)
-#   - CORE-n and CTX-n control ids
-#   - "fork Fn" design forks
-#   - the private house-standards SPEC
-# A comment states the rule itself instead. This tier holds the TRACKED TREE only, and
-# history keeps its old ids (no rewrite), so --stdin and --history do not use it.
-# Exempt from this tier:
-#   - the vendored configs, which stay byte-identical to their canonical source (see
-#     tools/vendored-config-drift.test.ts), so their comments change only upstream;
-#   - the project manifest;
-#   - the reviewed share-card PNG.
+# Planning references do not belong in this tree. Comments state the rule itself.
 id_patterns='\bR[0-9]{1,3}\b|CORE-[0-9]+|CTX-[0-9]+|fork F[0-9]+|house-standards'
 id_exempt=(
-  ':!.gridwork/project.toml'
   ':!.oxfmtrc.json'
   ':!.oxlintrc.json'
   ':!renovate.json'
-  ':!site/og.png'
   ':!site/tools/design-tokens/contract.ts'
   ':!site/tools/design-tokens/index.ts'
   ':!tools/oxlint-config/base.oxlintrc.json'
@@ -42,8 +28,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 overlay_file="$here/leak-scan.local"
 if [[ ! -f "$overlay_file" ]]; then
   # A linked worktree never carries untracked files, so a lane pushing from one
-  # would silently run without the estate overlay — the gap that let an estate
-  # identifier publish. Resolve the overlay through the shared git common dir
+  # would silently run without the local overlay. Resolve the overlay through the shared git common dir
   # back to the primary checkout; a fresh clone (CI) resolves to its own absent
   # file and stays overlay-free, which is the same behavior as before.
   common="$(git -C "$here" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)"
@@ -147,14 +132,39 @@ refuse() {
 # Key on ENCODING, not mime family — file(1) types scripts as
 # application/javascript etc.; what matters is that the bytes are greppable text.
 # Empty files report encoding "binary" but are trivially safe.
-# One reviewed binary asset is exempt: site/og.png (the share card — tool-generated
-# from public copy + the public palette, never hand-edited).
+# The share card and four reviewed demo assets have exact encoding exceptions.
+# The exceptions require the reviewed bytes. The credential and local
+# overlay scans still read these files. The textual planning-ID scan skips them.
 # `-L` because the per-crate LICENSE files are symlinks to the root one: without
 # it file(1) types the LINK as binary and the guard flags a text file it can read
 # perfectly well. Following also keeps this agreeing with the pattern scan below,
 # which reads through symlinks whether this one does or not — and a dangling link
 # makes file(1) write to stderr, which fails the gate closed.
-binaries=$( { git ls-files -z ':!site/og.png' | xargs -0 -r file -L --mime-encoding \
+binary_exempt=()
+hash=(shasum -a 256)
+if command -v sha256sum >/dev/null; then
+  hash=(sha256sum)
+fi
+while read -r expected asset; do
+  if [[ ! -f "$asset" || -L "$asset" ]]; then
+    echo "leak-scan: missing or non-regular reviewed asset: $asset" >&2
+    exit 1
+  fi
+  actual=$("${hash[@]}" < "$asset")
+  if [[ "${actual%% *}" != "$expected" ]]; then
+    echo "leak-scan: reviewed asset hash mismatch: $asset" >&2
+    exit 1
+  fi
+  binary_exempt+=(":!$asset")
+done <<'REVIEWED_MEDIA'
+02dd9bb0619dece3933a71b71f82022129b1f011362ea4e40c872ab4ab349f93 docs/media/demo.gif
+705fff02e42b1d023a990e99d1bd02f01119e6f39a70893af05e0630eb5ddfe5 docs/media/attention.png
+b66b301179b5e44f95bf20e43e5eb572bac52063217dae60bfa5556e8aec01a9 docs/media/work.png
+b661d399cc5d9cc34c35f4e4300d98390f927f3379572db5b513863f47165904 docs/media/events.png
+f66ca0cc8f512ab421cd6d323e21a99eaefd2e1c11ca68d82ab0d2842de79cd2 site/og.png
+REVIEWED_MEDIA
+
+binaries=$( { git ls-files -z "${binary_exempt[@]}" | xargs -0 -r file -L --mime-encoding \
   | grep -Ev ': *(us-ascii|utf-8|ascii)$' \
   | while IFS=: read -r f _; do [[ -s "$f" ]] && echo "$f: non-text encoding"; done; } 2>"$scan_err" || true)
 if [[ -s "$scan_err" ]]; then
@@ -205,7 +215,7 @@ if [[ -n "$overlay_patterns" ]]; then
     matches="${matches:+$matches$'\n'}$scan_out"
   fi
 fi
-run_scan 'internal-id scan' "$id_patterns" "${id_exempt[@]}"
+run_scan 'internal-id scan' "$id_patterns" "${id_exempt[@]}" "${binary_exempt[@]}"
 if [[ -n "$scan_out" ]]; then
   matches="${matches:+$matches$'\n'}$scan_out"
 fi

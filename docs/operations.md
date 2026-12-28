@@ -64,3 +64,19 @@ as an integrity failure and stops the run rather than being counted as done.
 
 Shredded blobs are skipped throughout. There is no key left to rewrap, and minting one
 would be un-shredding.
+
+## Recorded work and terminal controls
+
+The kernel records tasks, runs, worktrees and budgets. It does not run
+workflows, create Git worktrees or enforce budgets. `gw attempt stop` records
+an intent in the log and stops no process. Stopping the hosted terminal
+session is a separate operation handled by the PTY host.
+
+## Configuration view
+
+The Config view expects a Git repository containing
+`identity/authority-policy.toml`, `identity/capabilities.toml`,
+`identity/namespace-scopes.toml`, and `identity/orchestration.toml`.
+Set `GWK_CONFIG_ROOT` to that checkout. `GWK_CONFIG_REPO` takes effect
+when the root variable is unset. With neither set, the view uses the current
+directory. Use a checkout you trust.

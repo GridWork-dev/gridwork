@@ -76,30 +76,15 @@ need README.md 'web console' "terminal-only"
 need ROADMAP.md 'No web console' "terminal-only"
 need "$landing" 'no web console' "terminal-only"
 
-# C4 — the CURRENT stage number agrees across every public surface that states it.
-# docs/contract/NAMING.md and its site mirror are deliberately NOT compared here:
-# its "stage 1 of 5" says when the naming policy froze, so it is a constant, not a
-# marker. Comparing it made every stage bump red until someone renumbered a
-# sentence that must never move — C7 pins it to the constant instead.
-readme_stage=$(grep -oE 'stage [0-9] of 6' README.md | grep -oE '^stage [0-9]' | grep -oE '[0-9]' | head -1 || true)
-site_stage=$(grep -oE 'stage [0-9]/6' "$landing" | grep -oE '[0-9]' | head -1 || true)
-roadmap_stage=$(grep -oE '^## [0-9] · .*\(current\)' ROADMAP.md | grep -oE '[0-9]' | head -1 || true)
-threat_stage=$(grep -oE 'stage [0-9] of 6' docs/security/THREAT_MODEL.md | grep -oE '^stage [0-9]' | grep -oE '[0-9]' | head -1 || true)
-quickstart_stage=$(grep -oE 'stage [0-9] of 6' site/content/docs/quickstart.mdx | grep -oE '^stage [0-9]' | grep -oE '[0-9]' | head -1 || true)
-site_security_stage=$(grep -oE 'stage [0-9] of 6' site/content/docs/security/index.mdx | grep -oE '^stage [0-9]' | grep -oE '[0-9]' | head -1 || true)
-site_prose_stage=$(grep -oE 'stage [0-9] of 6' "$landing" | grep -oE '^stage [0-9]' | grep -oE '[0-9]' | head -1 || true)
-# CONTRIBUTING.md joined at the 6' close: it sat a full stage behind for five
-# days precisely because nothing compared it.
-contributing_stage=$(grep -oE 'stage [0-9] of 6' CONTRIBUTING.md | grep -oE '^stage [0-9]' | grep -oE '[0-9]' | head -1 || true)
-if [ -z "$readme_stage" ] \
-  || [ "$readme_stage" != "$site_stage" ] \
-  || [ "$readme_stage" != "$roadmap_stage" ] \
-  || [ "$readme_stage" != "$threat_stage" ] \
-  || [ "$readme_stage" != "$quickstart_stage" ] \
-  || [ "$readme_stage" != "$site_security_stage" ] \
-  || [ "$readme_stage" != "$site_prose_stage" ] \
-  || [ "$readme_stage" != "$contributing_stage" ]; then
-  echo "check-claims: current-stage disagreement — README='$readme_stage' site-chip='$site_stage' ROADMAP='$roadmap_stage' THREAT_MODEL='$threat_stage' quickstart='$quickstart_stage' site-security='$site_security_stage' site-prose='$site_prose_stage' CONTRIBUTING='$contributing_stage'" >&2
+# C4 — The public repository describes the archived state.
+for file in README.md ROADMAP.md "$landing" site/content/docs/quickstart.mdx; do
+  need "$file" 'Archived experiment\. No longer developed\.' "archive status"
+done
+need ROADMAP.md '^## 5 · .*\(begun, unfinished\)' "workspace status"
+
+# Public prose should stand on its own.
+if git grep -il -F 'owner to write' -- README.md docs site/content site/app site/public/llms.txt; then
+  echo 'check-claims: unfinished author prompt in public copy' >&2
   fail=1
 fi
 
@@ -109,19 +94,16 @@ need "$landing" '<code>gw</code>' "binary name"
 
 # C6 — pre-1.0 support stance
 need SECURITY.md 'no supported releases' "no supported releases"
-need README.md "Don.t run .main." "main is not for use"
+need README.md "Use a disposable database" "disposable database for experiments"
 
 # C7 — the contract-freeze stage is HISTORICAL and permanent: the Contract stage is
 # stage 1 forever. Pinned to the literal so a future current-stage bump renumbering
 # it goes red — which dropping it from C4 alone would not catch.
 need docs/contract/NAMING.md 'Frozen at the Contract stage \(stage 1 of 5\)' "contract-freeze stage"
 need site/content/docs/contract/index.mdx 'Frozen at the Contract stage \(stage 1 of 5\)' "site contract-freeze stage"
-# The parity promise is the same shape: "stage 3" there records WHEN the roadmap
-# promised the matrix, not where the ladder stands. It was the one public stage
-# string neither compared by C4 nor pinned here (2026-08-04 review triage) — a
-# renumbering sweep could move it silently. Pin canonical + mirror to the constant.
-need docs/PARITY.md 'for stage 3, defined before any adapter exists' "parity-promise stage"
-need site/content/docs/parity.mdx 'for stage 3, defined before any adapter exists' "site parity-promise stage"
+# The archived parity record and its mirror must disclose the harness boundary.
+need docs/PARITY.md 'It did not use the kernel' "harness boundary"
+need site/content/docs/parity.mdx 'It did not use the kernel' "site harness boundary"
 
 # C8 — the crates table names the same crate SET on all THREE surfaces: the
 # README table, the landing-page array, and `crates/` itself.
@@ -182,12 +164,7 @@ if [ "$site_crates" != "$expected_crates" ]; then
   fail=1
 fi
 
-# C9 — how many jobs `verify` gathers: one number, three surfaces, derived.
-# CLAUDE.md tells contributors that when a check aggregates, assert the count
-# first. Nothing applied that to the aggregate count itself: three files state
-# it in prose and none read ci.yml, so renovate.json sat at 17 while the
-# workflow had grown to 18. Neither number is checkable by reading the file that
-# claims it, which is why this derives both from the workflow.
+# C9 — Renovate's verify job count is derived from ci.yml.
 counts=$(awk '
   /^jobs:/                      { in_jobs = 1; next }
   !in_jobs                      { next }
@@ -207,14 +184,7 @@ if [ "$ci_jobs" -lt 2 ] || [ "$verify_needs" -lt 1 ]; then
   echo "check-claims: could not read job counts from ci.yml (jobs=$ci_jobs needs=$verify_needs)" >&2
   fail=1
 else
-  # `verify` is one of the job keys; the prose counts the others against it.
-  others=$((ci_jobs - 1))
   need renovate.json "aggregates $verify_needs jobs" "verify aggregate count"
-  # Both of these line-wrap after the number, so the total is matched separately.
-  need CLAUDE.md "aggregates $verify_needs of the" "verify aggregate count"
-  need .gridwork/project.toml "aggregates $verify_needs" "verify aggregate count"
-  need CLAUDE.md "$others jobs in" "ci job total"
-  need .gridwork/project.toml "$others jobs plus" "ci job total"
 fi
 
 # C10 — a published crate's stated version equals the version it will publish AT.

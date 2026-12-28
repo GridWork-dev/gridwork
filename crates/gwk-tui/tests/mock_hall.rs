@@ -73,7 +73,7 @@ fn identity(agent: &Agent) -> &str {
 /// (`pty-impl`, `pty-review`, `tui-impl`) carry that attempt's real age;
 /// the rest are hand-set, because the fixture's Hall agents are a separate
 /// hand-built set rather than a projection of its attempts — a coherence
-/// gap worth closing in the harness, noted in DESIGN-NOTES.
+/// gap worth closing in the harness.
 fn elapsed(agent: &Agent) -> Option<&'static str> {
     match agent.id.as_str() {
         "agent-pty-impl" => Some("7h50"),

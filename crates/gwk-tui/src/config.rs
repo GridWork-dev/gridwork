@@ -1,4 +1,4 @@
-//! The Config lens — a git-backed reconciler over four policy files.
+//! The Config lens reads four policy files from a configuration Git repository.
 //!
 //! Git remains canonical. A form edit writes one allowlisted file, commits
 //! only that path, then returns a typed `RecordEvidence` carrying the commit
@@ -10,7 +10,7 @@
 //!
 //! The allowlist is a closed type, not a prefix check. In particular,
 //! `identity/authority-policy.toml` and any allowlisted file whose current or
-//! proposed contents source `~/.gridwork/env` cannot enter the form path.
+//! proposed contents source the operator environment file cannot use the form.
 //! [`ConfigRepository::commit_editor`] opens the exact `$EDITOR` executable
 //! and lets `git commit` collect an operator-typed message. Neither process is
 //! reached through a shell.

@@ -1,32 +1,6 @@
 # Contributing
 
-Pre-1.0: the fastest way to help is issues with concrete reproductions, and small
-focused PRs. Large features will churn under you until the contract stabilizes — open
-an issue first.
-
-## What's actually useful right now
-
-The kernel, the engines, and the console have landed (stage 5 of 6 on the
-[roadmap](ROADMAP.md)): the PTY engine and adapter crates are certified but
-still in-tree and unpublished, and `gw tui` opens the five-lens workspace over
-the daemon — so there is a running daemon to break and a fresh console to
-drive hard.
-What is most useful:
-
-- **Read the contract and argue with it.** `crates/gwk-domain/src/fsm.rs` and
-  `transition.rs` hold the entire state-machine contract — four enums, four edge
-  tables, and the one transition function every writer goes through. A missing edge, an
-  unreachable state, or a guard that lets something through is the highest-value bug in
-  the repo right now, and it is cheap to check — the tables are data.
-- **Implement the storage port against a backend that isn't PostgreSQL.**
-  `gwk_domain::port::EventStore` is four async methods, and `gwk_cert::conformance`
-  gives you eight checks to run against your implementation. The in-memory store in
-  that module is the reference. This is the most valuable surface in `gwk-cert` and
-  currently the least visible.
-- **Consume the generated TypeScript** in `contracts/bindings.ts` and tell us where it
-  is wrong or unusable.
-- Documentation gaps, unclear errors, and anything in the repo that reads as shipped
-  when it isn't.
+GridWork is an archived experiment. This page records how to build and check the code.
 
 ## Getting set up
 
@@ -39,8 +13,6 @@ other things get checked:
 | `cargo deny` | `cargo install cargo-deny` |
 | the generated TypeScript and site | [Bun](https://bun.sh) — CI pins **1.3.14** |
 | the SQL DDL | a PostgreSQL 16 you can point `psql` at |
-| the site image | Docker |
-| the `pty` / `pty-host` jobs | Zig (the exact version is pinned in `crates/gwk-pty/pins.env`), then `eval "$(./tools/pty-toolchain.sh --env)"` per shell — touching `gwk-pty`, `gwk-pty-host`, or an adapter pulls this the same way touching `gwk-domain` pulls Bun |
 
 **You do not need any of them to contribute** — CI installs its own copy of each. Reach
 for a row only when you want to reproduce that job locally. One exception worth
@@ -48,6 +20,21 @@ knowing: touching `gwk-domain` or `gwk-theme` pulls in Bun whether you like it o
 because the generated contract has to be regenerated and committed (below).
 
 There is no `rust-toolchain.toml` and no one-command CI equivalent.
+
+## Building the engine crates
+
+Install the Zig version in [pins.env](crates/gwk-pty/pins.env). From the root
+of the checkout:
+
+```bash
+cargo fetch --locked
+./tools/pty-toolchain.sh
+eval "$(./tools/pty-toolchain.sh --env)"
+cargo build --locked -p gwk-pty-host
+```
+
+The script prepares the pinned Ghostty source and Zig packages. Its `--env`
+mode prints the environment for an already prepared toolchain.
 
 ## The local gate
 
@@ -75,7 +62,7 @@ cd contracts && bun install --frozen-lockfile && bun test && bun x tsc --noEmit 
 ./tools/check-theme-sync.sh
 ```
 
-Publication gates, on every PR:
+Historical publication gates:
 
 ```bash
 ./tools/leak-scan.sh
@@ -125,16 +112,17 @@ Commit what it writes. Two things that will confuse you the first time:
 ## Two gates that will surprise you
 
 **`tools/check-claims.sh`** pins claims that appear in more than one file — MSRV, the
-install command, the current stage number, the binary name, the terminal-only stance.
-Copy drifts one file at a time, so editing the stage number in `README.md` alone goes
+install command, archive status, binary name and terminal-only stance.
+Copy drifts one file at a time, so editing the archive status in `README.md` alone goes
 red until the site, `ROADMAP.md`, and the threat model agree. When it fails it tells you
 which file and which pattern.
 
 **`tools/leak-scan.sh`** keeps private-estate identifiers out of public history. Three
 rules that catch people:
 
-- **No binary files.** Every tracked file must be greppable text. There is exactly one
-  reviewed exemption (`site/og.png`), pinned to that path and to `image/png`.
+- **Reviewed binary files only.** The encoding gate allows the share card at
+  `site/og.png` and four demo assets by exact path and digest.
+  The credential and local identifier scans still read their bytes.
 - **No absolute home paths** — the `/home/<user>/` and `/Users/<user>/` shapes — and no
   credential assignments (`_TOKEN`, `_SECRET`, `_API_KEY`, `_PASSWORD` immediately
   followed by `=` and a value), private-key blocks, CGNAT addresses, or agent-session
@@ -149,7 +137,7 @@ rules that catch people:
 
 The publication gates prove they can fail: CI feeds the leak scanner three seeded
 violations — a home path, an agent-session URL, and a leak that exists only in an
-intermediate commit — and deliberately bumps a current-stage docs mirror for
+intermediate commit — and deliberately changes the archive notice for
 `check-claims.sh`. The build fails if either scanner accepts its seed.
 
 ## Licensing and provenance
@@ -168,15 +156,10 @@ exactly this reason. The full procedure — who may read what, derivation citati
 second review — is public policy in [CLEANROOM.md](CLEANROOM.md). The paths it covers
 are listed in `.github/cleanroom-paths.txt`.
 
-## AI-assisted contributions
+## AI assistance
 
-Most of this codebase is agent-authored under human direction; AI-assisted PRs are
-welcome and held to the identical bar. Disclose heavy agent involvement in the PR
-description, review your own diff before submitting, and never submit code you cannot
-explain.
-
-AI assistance is disclosed with a non-authorship trailer — `AI-Assisted-By: <tool>` — on
-the commits it applies to. AI tools are never listed as authors or co-authors.
+AI agents wrote most of the code. The project's development convention
+recorded assistance with an `AI-Assisted-By: <tool>` trailer.
 
 ## Commits
 
@@ -193,10 +176,3 @@ the commits it applies to. AI tools are never listed as authors or co-authors.
 - Bounded channels everywhere; no blocking work on async executor threads.
 - Newtypes for identifiers; `#[serde(deny_unknown_fields)]` at external boundaries;
   raw terminal bytes stay `[u8]` end to end.
-
-## Filing an issue
-
-Use a template — bug reports and contract feedback have different shapes and the
-templates ask for what actually helps. Anything exploitable goes through
-[private vulnerability reporting](https://github.com/GridWork-dev/gridwork/security/advisories/new)
-instead; see [SECURITY.md](SECURITY.md).

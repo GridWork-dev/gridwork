@@ -1,19 +1,13 @@
 # Roadmap
 
-GridWork is built in public, pre-1.0. Stages land in order, and each stage exits with
-working, tested code — there are no aspirational branches.
-
-No dates. A stage is done when its gates are green, not when a calendar says so.
+Archived experiment. No longer developed. The work reached stage 5, with integration gaps in stages 3 and 4. Stage 5 began, and separately built context components never became the integrated stage 6.
 
 ## 1 · Contract *(shipped)*
 
-The shared language everything else speaks. Published to crates.io under Apache-2.0 with
-live docs.rs pages — five crates at 0.0.1, six at 0.0.2 once the kernel itself went up,
-which is what made `cargo install gridwork` work, and seven at 0.0.3 once `gwk-tui` went
-up, which is what made the sentence below about the lenses true rather than intended.
+The shared language everything else speaks. Seven crates were published at 0.0.3 under Apache-2.0.
 
 - Domain types, event schemas, and four state machines in `gwk-domain`. Each machine is
-  an enum plus a fixed edge table, and the table *is* the contract: terminality is
+  an enum with a fixed edge table: terminality is
   derived from it, so a state and its legal moves cannot drift apart. The invariant
   suite walks those tables exhaustively and a mutation battery proves the suite
   actually catches a tampered edge
@@ -43,62 +37,47 @@ up, which is what made the sentence below about the lenses true rather than inte
 - A framed protocol over a Unix socket: strict decoding, bounded frames, bounded queues,
   per-connection byte rates, and event subscriptions that tell a cut-off consumer the
   cursor it actually received
-- `gw`, the headless CLI over that same protocol — the one the TUI will use — with
-  stable exit codes and canonical JSON on stdout
+- `gw`, the headless CLI over that same protocol — the one the TUI uses — with
+  stable exit codes and canonical JSON when piped
 
-Certified against a real PostgreSQL 16, including crash, race and process-boundary
+Tested against PostgreSQL 16, including crash, race and process-boundary
 cases, with the performance envelope measured and receipted per run.
 
-## 3 · Engines *(shipped)*
+## 3 · Engines *(host wired, structured control incomplete)*
 
-- PTY engine: authoritative server-side virtual terminal, render-state deltas,
-  detach/reattach, recording
-- Agent adapters for Claude Code, Codex, and opencode over ACP + engine hooks —
-  control never rides synthetic keystrokes
-- A parity matrix per engine, including permission-prompt relay — defined in
-  [docs/PARITY.md](docs/PARITY.md), certified green across all twelve cells at
-  pinned engine versions (2026-08-06)
+- The unpublished host runs native agent terminal interfaces under PTYs,
+  exposes snapshots and deltas, and forwards input and lifecycle controls.
+- The adapters' structured control code is exercised by a standalone
+  [local harness](docs/PARITY.md). The harness does not use the kernel.
 
-Shipped means the stage's gates are green, not that its crates are published:
-the engine crates stay in-tree, unpublished until 1.0 packaging.
+## 4 · Console *(five views built)*
 
-## 4 · Console *(shipped)*
+- Hall, Work, Fleet, Flow and Term use kernel projections or event subscriptions.
 
-- The orchestration TUI, ruled as five lenses over one estate — hall, work, fleet,
-  flow, term (the design record lives in-tree:
-  `crates/gwk-tui/tests/mockups/DESIGN-NOTES.md`); the Board dissolved into them,
-  and `gw board`, `gw event tail`, and `gw term attach` open the one console shell
-- Replay of persisted terminal recordings as a deterministic timeline in the console
+- A recording format, decoder and replay panel exist. They were never connected.
 
-Shipped with named residue: the ledger-synced, exportable-as-evidence half of
-replay is not built. The two stage-3 leftovers named here — consumer-routed
-resize/stop and request-driven session starts — closed during stage 5.
+## 5 · Workspace *(begun, unfinished)*
 
-## 5 · Workspace *(current)*
+The checked-in workspace code provides tabs, pane splits and focus, persisted
+layout, and binding to hosted terminal sessions. Hosted panes support reattachment. The workspace has no scrollback. The complete everyday multiplexer
+and integrated distribution were never finished. See the
+[TUI workspace code](crates/gwk-tui/src/workspace) and the
+[production client wiring](crates/gridwork/src/tui.rs).
 
-- A full terminal multiplexer: workspaces, tabs, splits, scrollback, detach
-- Daily-driver quality — the stage where GridWork becomes the terminal you live in
+## 6 · Context runtime *(integration unfinished)*
 
-## 6 · Context runtime
+There are shared context types, a deterministic compiler and an independent
+verifier for resolved manifests. The planned end-to-end runtime for selecting
+and recording the skills, memory, and knowledge supplied to agents never shipped.
 
-- The instruction and intelligence plane: skills, memory, and knowledge as
-  first-class, measured surfaces — what an agent is told becomes an inspectable,
-  receipted artifact instead of loose convention
-- The last stage before 1.0: packaging and the ignition kit follow its exit
+## 1.0 *(unreached)*
 
-## 1.0
+The historical `cargo install gridwork` release includes the CLI, kernel and
+console. It requires PostgreSQL. The separate PTY host, embedded backend and
+single-step setup were never packaged together.
 
-All planes complete and packaged: kernel + protocol + CLI; the five-lens console; mux;
-and Context Runtime. Single-command install (`cargo install gridwork` and friends), and
-distribution stops assuming you run your own postgres — a zero-setup embedded backend
-is part of 1.0 packaging, not before. "And friends" is doing real work here: through
-Workspace, `cargo install gridwork` gives you the kernel, the CLI, and the TUI's lenses —
-the PTY engine host (`gwk-pty-host`) stays a separate, unpublished process until its own
-release lands as part of 1.0 packaging.
+## Principles it was built on
 
-## Principles that won't move
-
-- One append-only log owns every truth; user interfaces are projections of it.
+- One append-only log records the kernel's history; user interfaces are projections of it.
 - The kernel is the sole writer; clients are thin.
-- Control never rides keystrokes.
 - Terminal only. No web console.

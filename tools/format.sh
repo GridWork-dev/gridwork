@@ -8,7 +8,7 @@
 # oxfmt finds no config, falls back to upstream defaults, and `--check` goes green having
 # verified a different set of rules than the one this repo pinned. There is also no root
 # package.json to hang a script on: three independent projects share this checkout
-# (.gridwork/project.toml), and a fourth one existing only to hold two scripts is a fourth
+# and a fourth one existing only to hold two scripts is a fourth
 # lockfile to keep current.
 #
 # WHY THE TREES ARE NAMED POSITIONALLY. This repo is mostly Rust, and oxfmt formats TOML
