@@ -96,7 +96,7 @@
     },
     {
       "destination": "content/docs/derivation/reviews.mdx",
-      "sha256": "019c0d3288f2142093da4a914f9fda1359cea19eec9a98728632e93a422ac185",
+      "sha256": "8bc18aeb7f6594498076b69fc4e7c8b1e0e842f5653d4083b43004ea43d20840",
       "sources": [
         {
           "path": "docs/derivation/reviews"
