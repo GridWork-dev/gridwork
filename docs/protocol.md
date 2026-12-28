@@ -144,4 +144,5 @@ The envelope field reference and the four state machines' full edge tables
 are generated from the canonical Rust source — read them in
 `contracts/bindings.ts` (types), `schema/0001_contract.sql` (DDL + edge
 seed), and `crates/gwk-domain/src/fsm.rs` (the tables themselves).
-`gwk-cert` checks exported GridWork streams against them.
+`gwk-cert` checks streams that use the event names in its sample files against
+them. The kernel's own log uses other names, so its moves go unchecked.

@@ -3,7 +3,7 @@ title: Kernel protocol
 description: Unix socket framing, requests, and event subscriptions.
 ---
 
-{/* curated-from: docs/protocol.md sha256=aacad00ad0a85726248d9e430bbdfeec320848f95ec78b2d6491a808f59f494c */}
+{/* curated-from: docs/protocol.md sha256=72e42c422d528c207d1a802c3fa4cb9af48d5c2c16b8f3904e1acd25763c94f7 */}
 
 The client↔kernel contract. Semantics and byte-level framing are locked by
 [ADR 0001](https://github.com/GridWork-dev/gridwork/blob/main/docs/decisions/0001-wire-codec.md). The UDS-only authentication boundary
@@ -149,4 +149,5 @@ The envelope field reference and the four state machines' full edge tables
 are generated from the canonical Rust source — read them in
 `contracts/bindings.ts` (types), `schema/0001_contract.sql` (DDL + edge
 seed), and `crates/gwk-domain/src/fsm.rs` (the tables themselves).
-`gwk-cert` checks exported GridWork streams against them.
+`gwk-cert` checks streams that use the event names in its sample files against
+them. The kernel's own log uses other names, so its moves go unchecked.
