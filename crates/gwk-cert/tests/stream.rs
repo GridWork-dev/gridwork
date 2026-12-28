@@ -1032,3 +1032,38 @@ fn malformed_envelope_becomes_a_finding_not_an_abort() {
     assert_eq!(findings.len(), 1);
     assert_eq!(findings[0].code, FindingCode::EnvelopeMalformed);
 }
+
+#[test]
+fn invalid_example_reports_the_three_documented_findings() {
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/invalid-stream.json");
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_gwk-cert"))
+        .arg(fixture)
+        .output()
+        .expect("run gwk-cert");
+    assert_eq!(output.status.code(), Some(1));
+    let findings: Vec<gwk_cert::check::Finding> =
+        serde_json::from_slice(&output.stdout).expect("typed JSON findings");
+    assert_eq!(
+        findings
+            .iter()
+            .map(|finding| finding.code)
+            .collect::<Vec<_>>(),
+        [
+            FindingCode::SeqNotIncreasing,
+            FindingCode::IdempotencyDuplicate,
+            FindingCode::TerminalMutation,
+        ],
+    );
+    assert!(findings.iter().all(|finding| {
+        finding.seq == Some(Seq::new(2))
+            && finding
+                .event_id
+                .as_ref()
+                .is_some_and(|id| id.as_str() == "evt-map-3")
+    }));
+    assert_eq!(
+        String::from_utf8(output.stderr).expect("human summary"),
+        "gwk-cert: NOT certified — 3 events, 3 finding(s)\n",
+    );
+}

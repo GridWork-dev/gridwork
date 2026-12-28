@@ -39,7 +39,7 @@
 //! - Config's dirty/divergent flags are estate-wide booleans with no
 //!   per-file blame, and three structurally different reasons for
 //!   `EditRoute::Editor` (authority-policy always, invalid TOML, content
-//!   sources `~/.gridwork/env`) collapse into one label.
+//!   sources the operator environment file) collapse into one label.
 
 mod common;
 

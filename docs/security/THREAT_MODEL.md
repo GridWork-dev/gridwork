@@ -5,14 +5,10 @@ mitigation lives. Written for contributors: if your change touches one of
 these boundaries, the relevant stance is review criteria, not background
 reading. Reporting: see `SECURITY.md`.
 
-GridWork is pre-alpha, at stage 5 of 6 (see `ROADMAP.md`): the kernel, the
-engines, and the console are built — the engine crates certified by the parity
-matrix, the console shipped as the five-lens workspace — while the workspace
-multiplexer and the context runtime are not, so several stances below are still
-design commitments whose enforcing code does not exist yet. Each stance therefore
-carries a status: **in force** (enforced at HEAD), **partial** (naming what is
-enforced versus designed), or **designed, not yet built**. A design stance is a
-commitment the build is held to, not a shipped mitigation.
+GridWork is an archived experiment. The kernel, engine adapters and console
+landed. The workspace multiplexer and integrated Context Runtime remained
+unfinished. Each boundary below is marked **in force**, **partial**, or
+**designed, not yet built**.
 
 ## Assets
 
@@ -23,9 +19,10 @@ repositories and working trees.
 
 ## Trust boundaries
 
-1. **Agent ↔ kernel.** Agents are credentialed but NOT trusted: they process
-   untrusted content (web pages, issues, code) and can be prompt-injected.
-   Everything an agent asks for crosses the kernel's policy boundary.
+1. **Agent ↔ kernel.** Same-user processes share a trust domain. The policy
+   gate applies to correctly attributed commands and provides no isolation
+   from hostile processes running as the daemon user.
+
 2. **Client ↔ kernel socket.** Local processes that can open the socket;
    remote users via SSH.
 3. **Terminal output ↔ operator's terminal.** Bytes produced by agents and
@@ -37,35 +34,18 @@ repositories and working trees.
 
 ### 1. Prompt-injected agents (confused deputy)
 
-An agent reading attacker-controlled content can be steered to exfiltrate
-data or take destructive actions with its own credentials.
-**Stance:** agents never write platform state directly — every state change
-is a command through the kernel, subject to authority policy (policy as data:
-what runs unattended, what pages the operator). Dangerous action classes gate
-on explicit grants; every automated decision leaves a receipt in the log.
-Residual risk is real and disclosed: within its granted read surface, an
-injected agent can still read and egress — containment bounds the blast
-radius, it does not make injection impossible.
+The permission gate stops honest mistakes. It provides no protection against
+a hostile process running as the same user. The kernel receives the actor
+kind from the caller and evaluates grants and records receipts for classified
+commands. A page raises attention without mutating the target.
 
-**Status: partial.** The kernel evaluates authority as data and writes an
-immutable receipt for every gated decision, in the transaction that decided it;
-a page raises a deduplicated attention item and does NOT mutate the target — a
-refusal that leaves a trail, not a queued write. Grants are read under the same
-writer lock the command is decided under, and "unexpired" is measured against
-the command's own `issued_at`, so replaying the log reaches the verdict it
-reached live.
+The table has eight entries in six classes: attempt-stop intent, evidence
+for configuration changes, terminal input, terminal resize/stop, terminal
+start, and template declaration/retirement. The last pair records a receipt
+after a separate actor check. Other commands may have their own checks.
 
-What is narrow is the risk table: exactly one action class is gated today
-(`issue_command` → `stop`, the kill spine). Every other command is
-UNCLASSIFIED — not evaluated, no receipt. That is deliberate rather than
-unfinished. `action_class` is an open string, no accepted artifact maps the
-command surface onto it, and inventing classes would gate ordinary work behind
-grants nobody has issued. Two commands are excluded structurally, because a gate
-that cannot be opened is a deadlock and not a gate: `grant_authority` (the first
-grant would need a grant, on a kernel that has none) and `activate_kernel`
-(genesis precedes every grant — protected instead by exactly one append against
-a sealed allowlist, which does not depend on prior state). The residual risk
-above is unchanged and still disclosed.
+**Status: partial.** Policy and receipts work within a single trusted account.
+Separate accounts or OS isolation are required for stronger boundaries.
 
 ### 2. Terminal escape injection (ANSI/OSC)
 
@@ -74,25 +54,25 @@ or (in vulnerable terminals) trigger worse.
 **Stance:** raw agent/program bytes stay `[u8]` end to end internally; the
 TUI renders through a virtual-terminal model rather than replaying raw bytes
 to the host terminal, and anything echoed outside that model is
-escape-stripped. Control never rides synthetic keystrokes, so output cannot
-"type" into a session.
+escape-stripped. The host forwards input as terminal bytes. Output and input
+use separate directions of the PTY.
 
 **Status: partial.** In force: `gwk-pty` keeps raw child-process bytes `[u8]` end
 to end and feeds them to a server-side virtual-terminal model — the grid, not the
 byte stream, is what every consumer renders from — and the TUI's session
 drill-down lens renders from those typed snapshot/delta cells, escape-stripping
 every echoed glyph through the shared safe-text path before it reaches the
-operator's terminal. Still designed: the same treatment for the workspace
-stage's live-attached full session surface.
+operator's terminal. Live workspace panes use the same renderer and safe-text path.
 
 ### 3. Hostile or buggy socket clients
 
-Any local process with socket access can send arbitrary frames.
+Any admitted process can send frames and supply its own actor kind. The
+socket checks the peer user ID. The permission gate provides no protection
+against a hostile process running as that user.
 **Stance:** filesystem permissions bound WHO connects (see
 `docs/protocol.md`); strict framing bounds and `deny_unknown_fields`
-decoding bound WHAT they can say; commands are CAS-guarded, idempotent, and
-policy-checked, so a misbehaving client can be refused but not corrupt
-order. PTY input, resize, and stop are separately capability-negotiated, authority-gated,
+decoding bounds what they can send. Compare-and-set and retry keys protect
+ordinary command ordering. PTY input, resize, and stop are separately capability-negotiated, authority-gated,
 and receipted; declared-template starts are authority-gated and receipted on baseline JSON,
 while only the resident receiving role negotiates `pty_start`. Delivery-bearing commands are
 refused through generic command submission so capability checks and post-commit host delivery
@@ -134,7 +114,7 @@ An attacker (or bug) rewriting history, or feeding a poisoned projection.
 **Stance:** append-only is enforced at the contract level (triggers) and the
 storage level (privilege hardening in deployment); the append actor + fencing
 prevent write races; projections are rebuildable from the log, so a poisoned
-cache is recoverable by rebuild. **Explicit non-claim:** `gwk-cert` certifies
+cache is recoverable by rebuild. **Explicit non-claim:** `gwk-cert` checks
 internal consistency of a stream — it cannot detect a coherent FORGERY from
 stream input alone. Tamper *evidence* is a storage/provenance property
 (append-only enforcement, host controls), not a stream-inspection property.
@@ -228,52 +208,32 @@ resident host process now exists, it does not yet enforce budgets.
 
 Most commits are agent-authored; a poisoned suggestion is a supply-chain
 vector.
-**Stance:** disclosed provenance (`AI-Assisted-By` trailer, non-authorship),
-human direction and review on every merge, the same CI gates regardless of
-author, and a clean-room policy (`CLEANROOM.md`) with independent second
-review for terminal-engine-adjacent changes.
+**Stance:** The same CI gates ran regardless of author. The clean-room policy
+requires independent review for changes near the terminal engine.
 
-**Status: in force.**
+**Status: partial.** The repository cannot prove human review.
 
-### 9. Agent-protocol downgrade
+### 9. Protocol versions and permission prompts
 
-A hostile or broken agent endpoint negotiating weaker behavior (e.g. dropping
-permission relays).
-**Stance:** version negotiation is strict (unknown major = refusal, never
-best-effort); capabilities are explicit grants in the hello; the stable wire
-version is pinned per adapter; permission prompts relay through the kernel —
-an adapter that cannot relay them does not get write capabilities.
+The kernel refuses an unknown wire major and negotiates capabilities during
+hello. The TUI can submit gate decisions and the kernel records them. The
+resident host does not relay those decisions back to the agent's structured
+control protocol. The [adapter harness](../PARITY.md) exercises separate
+pieces of that interaction outside the kernel.
 
-**Status: partial.** Hello negotiation is in force: an unknown protocol major is
-refused rather than downgraded, and the refusal is a frame the client can read —
-a peer that guessed the version wrong must be able to tell that from a socket
-nobody was listening on. Capabilities are explicit in the hello and the
-unknown-`schema_version` refusal in the contract types is unchanged. Permission
-relay is wired: each adapter turns the engine's own prompt channel into a kernel
-`OpenGate`, and `DecideGate` returns the decision through the same channel that
-raised it — certified in both directions per engine by `docs/PARITY.md` Axis 4.
-Deciding a gate from the TUI is not yet wired — the Queue lens surfaces open
-gates and refuses to render a decided gate as answerable, and decisions reach
-the kernel from other clients.
+**Status: partial.** Kernel negotiation and gate recording are wired.
+The end-to-end relay is unfinished.
 
 ### 10. Self-asserted actor identity
 
-Every command carries an `actor`; nothing verifies that a connecting process is
-who its `actor` string claims. One local process could submit commands under
-another's name.
-**Stance:** accepted and disclosed — `actor` is **provenance, not
-authorization**. The authentication boundary is the socket itself: same-EUID
-peer validation (threat 3) admits exactly the operator's own processes, and
-within one uid there is one trust domain. `actor` exists for attribution and
-audit; authority policy governs what may happen and never treats an actor
-string as proof of identity. Threading verified peer identity through command
-submission — a pid-to-adapter registry — is deliberately deferred to the
-stages where multi-process trust actually appears (console and workspace),
-rather than half-built now and mistaken for a boundary.
+The actor label is supplied by the client and used by authority checks.
+Receipts record the submitted label. They do not authenticate a person.
+The socket admits processes of the daemon's effective user ID. That account
+is one trust domain, and running an agent under it grants access to that
+domain. The gate stops honest mistakes within it.
 
-**Status: in force** — the stance *is* the disclosure plus the EUID check,
-and both exist today. This entry is the recorded decision; a security review
-that flags self-asserted `actor` has found this paragraph, not a gap.
+**Status: disclosed limitation.** No separate identity is established for
+each process.
 
 ## Non-goals
 

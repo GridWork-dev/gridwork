@@ -4,38 +4,13 @@ The implementation contract behind the roadmap: what owns truth, what the
 pieces are, and which decisions are locked versus deliberately deferred.
 Locked decisions change only by a recorded amendment, not by drift.
 
-> **Read this as a design contract, not a description of running code** — it is
-> written in the present tense throughout because it specifies what the pieces
-> must do, and some of them do not exist yet.
+> This is the original design contract. For the implementation boundary,
+> see [what was never connected](integration-status.md).
 >
-> **Built:** the contract (`gwk-domain`, `gwk-cert`, `gwk-theme`, the SQL DDL,
-> the generated TypeScript), `gwk-kernel`'s PostgreSQL event store and
-> projections, the blob store, the daemon and its Unix socket, and `gw` — the
-> CLI half of the protocol. All of it certified against a real PostgreSQL 16,
-> with the performance envelope measured rather than asserted.
->
-> **In flight (in the tree, incomplete, unpublished):** the PTY engine
-> (`gwk-pty` — server-side VT, render deltas, styled cells, attach, record) and
-> the three agent adapters, with `gwk-pty-host` carrying the session runtime
-> (supervision, wire-frame conversion, command origination) and the kernel-side
-> hookup that serves its frames to a consumer — the publish/retire wire family
-> plus `PtyAttach`/`PtySnapshot` answering from the kernel's PTY hub, so the
-> resident host's sessions reach the drill-down lens across the kernel socket.
-> Consumer input/resize/stop route back to the exact host generation, and a
-> request-driven start names a kernel-declared executable template rather than
-> carrying an arbitrary command line. Template environment entries are durable `env:NAME`
-> references resolved only inside the resident host. The host clears inherited environment before
-> applying the template map, bounds every resident grid before allocation, replaces
-> stale start-manager routes, and periodically reaps ended local sessions.
->
-> **Built:** the TUI's Queue, Board, Hall, session drill-down, and Config
-> lenses (`crates/gwk-tui`), with `gw tui` driving the Hall lens live from the
-> kernel's projections and events (`crates/gridwork/src/tui.rs`), and the
-> workspace — the real multiplexer (`crates/gwk-tui/src/workspace`).
->
-> `docs/security/THREAT_MODEL.md` labels each security stance **in force** /
-> **partial** / **designed, not yet built**; when this file and that one disagree
-> about status, that one is right.
+> The PostgreSQL kernel records tasks, runs, worktree references and budgets.
+> It does not execute workflows, manage Git worktrees or enforce budgets.
+> The separate PTY host runs terminal sessions and forwards input. The
+> production client wires tabs, splits and hosted panes. It has no scrollback.
 
 ## Truth ownership
 
@@ -64,7 +39,7 @@ kernel boundary.
 through the Console stage. The PTY engine host is a separate, unpublished
 process (`gwk-pty-host`); the TUI consumes its output as wire data and never
 links it, so `cargo install gridwork` stays free of it until the host has its
-own release.
+own release. That release never happened.
 
 **Transport.** Local clients connect over a Unix domain socket. Remote use is
 SSH to the host, then the same socket — the kernel does not listen on a
@@ -87,7 +62,7 @@ they allocate at insert time while transactions commit in another order, so a
 reader paging an allocation-ordered column can observe N+1 before N commits
 and then never see N. Assigning at commit closes the hole by construction —
 `schema/0001_contract.sql` encodes this, and the storage conformance suite
-(`gwk-cert::conformance`) certifies it for any backend.
+(`gwk-cert::conformance`) checks it for a backend.
 
 ## The storage ports
 
@@ -95,9 +70,7 @@ Storage is engine-neutral behind two traits in `gwk-domain::port`. `EventStore`
 is the log: atomic append with an expected-version CAS, read-by-cursor,
 watermark, and fencing. `BlobStore` is the out-of-line content spine:
 streaming upload, read, stat, pin/unpin, sweep, and crypto-shred over
-plaintext-addressed blobs. The first production backend is PostgreSQL; an **embedded backend is
-a real release phase, not an aspiration** — the port and its conformance
-suite exist so that claim is testable, and engine-specific mechanics
+plaintext-addressed blobs. The first production backend is PostgreSQL; an embedded backend was planned and never built. Engine-specific mechanics
 (queues, notification channels, lock strategies) are confined to backend and
 deployment layers, never contract semantics. For PostgreSQL that boundary is
 literal: `gwk-kernel` owns the driver, and everything it needs beyond the
@@ -157,7 +130,7 @@ round-trip fixtures decoded at runtime in CI), the SQL DDL
 (`schema/0001_contract.sql`, applied clean against the pinned
 PostgreSQL major in CI), and the contract crate's embedded copy of that DDL
 (`crates/gwk-domain/src/contract_sql.rs`, which a published crate needs because
-`include_str!` cannot reach outside its own package). `gwk-cert` certifies
+`include_str!` cannot reach outside its own package). `gwk-cert` checks
 event streams against the same tables the types are built from. Naming rules:
 `docs/contract/NAMING.md`.
 

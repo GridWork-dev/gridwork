@@ -1,13 +1,7 @@
 //! [`EngineAdapter`] for opencode: the server event bus, reduced to the four
 //! facts `docs/PARITY.md` asks every engine for.
 //!
-//! This crate is the one that speaks a real ACP wire, and it is worth being
-//! precise about why that does not make it the normalization layer. ACP is how
-//! this engine's agent loop is driven; lifecycle, status and approval do not
-//! ride that connection at all — they ride the server's own event bus, per
-//! `docs/PARITY.md`. So even here the convergence is on gwk's types, not on the
-//! ACP SDK's, and the sibling adapters are not approximating something this one
-//! gets natively.
+//! The OpenCode adapter builds ACP settings and opens no ACP connection.
 //!
 //! # Clean-room scope
 //!

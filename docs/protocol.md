@@ -5,7 +5,7 @@ The client↔kernel contract. Semantics and byte-level framing are locked by
 is locked by [ADR 0002](decisions/0002-listener-before-auth.md).
 
 > **This is implemented.** The daemon, the socket, the framing, the handshake,
-> the request surface and event subscriptions are all in the tree and certified
+> the request surface and event subscriptions are all in the tree and tested
 > against a real PostgreSQL — `gw` is a client of exactly what is described
 > below. `cargo install gridwork` gets you the client; the daemon runs from the
 > same binary (`gw daemon`, or `cargo run -p gridwork -- daemon` from a clone).
@@ -144,4 +144,4 @@ The envelope field reference and the four state machines' full edge tables
 are generated from the canonical Rust source — read them in
 `contracts/bindings.ts` (types), `schema/0001_contract.sql` (DDL + edge
 seed), and `crates/gwk-domain/src/fsm.rs` (the tables themselves).
-`gwk-cert` certifies any exported stream against them.
+`gwk-cert` checks exported GridWork streams against them.

@@ -1,14 +1,19 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "enabled": false,
   "description": [
-    "Vendored copy of the house Renovate policy. The sibling repositories consume it as a shared preset; this one cannot — the preset lives in a private repository, and a public repo can neither name it (the leak scanner rejects private repo names, correctly) nor resolve it at Renovate runtime without credentials it will never have. Vendoring is the same call SPEC D3 already makes for the shared lint configs. Keep it in step by hand; the drift test belongs on the private side, which can name both repositories.",
-    "minimumReleaseAge holds every update for seven days after it is published. The window it closes is the one where a compromised version goes up and is yanked days later: a bot that upgrades within the hour installs it, and a bot that waits a week never sees it. The cost is seven days of latency on a patch that fixes something real, and that cost is accepted deliberately — a security advisory routes through vulnerabilityAlerts, which is exempt from this delay.",
-    "Ordinary updates share one Tuesday dependency batch. Renovate opens the batch as a pull request and merges it itself, with platformAutomerge disabled, once the required verify and security contexts are green on it; the ruleset on main requires a pull request for every change. A major, compiler pin, or Cargo dependency holds the whole batch for review. Standalone lock maintenance is disabled: dependency updates refresh their locks, but quiet weeks do not. Automatic replacements are disabled because their separate branches bypass ordinary grouping; package renames require deliberate changes."
+    "Dependency settings retained from the archived project."
   ],
-  "extends": ["config:recommended", ":semanticCommits", "helpers:pinGitHubActionDigests"],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
   "minimumReleaseAge": "7 days",
   "timezone": "America/New_York",
-  "schedule": ["on tuesday"],
+  "schedule": [
+    "on tuesday"
+  ],
   "updateNotScheduled": false,
   "dependencyDashboard": true,
   "separateMajorMinor": false,
@@ -18,111 +23,158 @@
   "prConcurrentLimit": 0,
   "prHourlyLimit": 0,
   "rangeStrategy": "bump",
-  "labels": ["dependencies"],
-  "ignorePaths": ["**/node_modules/**", "**/bower_components/**", "**/vendor/**"],
+  "labels": [
+    "dependencies"
+  ],
+  "ignorePaths": [
+    "**/node_modules/**",
+    "**/bower_components/**",
+    "**/vendor/**"
+  ],
   "lockFileMaintenance": {
     "enabled": false
   },
   "vulnerabilityAlerts": {
     "enabled": true,
-    "schedule": ["at any time"],
+    "schedule": [
+      "at any time"
+    ],
     "groupName": null,
-    "addLabels": ["security"],
+    "addLabels": [
+      "security"
+    ],
     "automerge": false
   },
   "osvVulnerabilityAlerts": false,
   "packageRules": [
     {
-      "description": "PR automerge is enabled for the Tuesday dependency batch: Renovate opens the batch pull request and merges it itself, with platformAutomerge disabled, once the required verify and security contexts are green on it. It used branch mode until 2026-09-27, when a ruleset on main began requiring a pull request for every change; the repository is owned by a user account, so the Renovate app cannot be granted a bypass and a branch push to main is refused. A major or a repository-local review rule holds the whole batch for review. This reverses the 2026-09-02 automerge-off response with an explicit check gate. Incident history: three patch/minor updates merged unattended that evening, including #193 at 20:25:33Z, which split the Bun version across managers, and #195 at 02:51:24Z, which merged while the repository's Allow auto-merge setting was already switched off. Disabling that setting alone changed the merger rather than preventing a merge. Green means both required contexts: verify, which aggregates 14 jobs, and security, which aggregates 4. The verify number is pinned by tools/check-claims.sh C9 and derived from ci.yml, because it sat at 17 here while the workflow had already grown past it — a description nothing reads is a description nothing corrects.",
-      "matchPackageNames": ["*"],
+      "description": "The weekly verify check aggregates 14 jobs.",
+      "matchPackageNames": [
+        "*"
+      ],
       "groupName": "weekly dependency batch",
       "groupSlug": "weekly-batch",
-      "schedule": ["on tuesday"],
+      "schedule": [
+        "on tuesday"
+      ],
       "updateNotScheduled": false,
       "automerge": true,
       "automergeType": "pr",
       "platformAutomerge": false
     },
     {
-      "description": "A major stays in the weekly batch and holds the whole group for review.",
-      "matchUpdateTypes": ["major"],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "automerge": false,
-      "addLabels": ["major-bump"]
+      "addLabels": [
+        "major-bump"
+      ]
     },
     {
-      "description": "Pipeline updates share the weekly batch; path-based merge review remains required.",
-      "matchManagers": ["github-actions", "dockerfile", "docker-compose", "terraform"],
-      "addLabels": ["pipeline-path"]
+      "matchManagers": [
+        "github-actions",
+        "dockerfile",
+        "docker-compose",
+        "terraform"
+      ],
+      "addLabels": [
+        "pipeline-path"
+      ]
     },
     {
-      "description": "Replacements bypass engine grouping, so handle package renames deliberately to preserve the one-PR ceiling.",
-      "matchUpdateTypes": ["replacement"],
+      "matchUpdateTypes": [
+        "replacement"
+      ],
       "enabled": false
     },
     {
-      "description": "Preserve the spike and its Cargo.lock as the upstream measurement receipt.",
-      "matchFileNames": ["spikes/s3-ghostty/**"],
-      "enabled": false
-    },
-    {
-      "description": "The compiler pin is never automerged. site/ is scheduled to move to TypeScript 7, where installing a package named typescript at 7.x silently retargets JS-API consumers — a change that can pass every gate while checking nothing.",
-      "matchPackageNames": ["typescript", "tsc-native"],
+      "matchPackageNames": [
+        "typescript",
+        "tsc-native"
+      ],
       "automerge": false,
-      "addLabels": ["major-bump"]
+      "addLabels": [
+        "major-bump"
+      ]
     },
     {
-      "description": "Rust dependency changes stay human. The workspace pins its dependencies centrally and six crates sit outside default-members with their own CI jobs, so a cargo bump's blast radius is not visible from the diff. This rule does NOT cover the MSRV, though it claimed to until now, and that sentence is how the gap below stayed invisible: the MSRV pin is a `uses-with` input under the github-actions manager, not a cargo dependency, so this matcher never reached it.",
-      "matchManagers": ["cargo"],
+      "matchManagers": [
+        "cargo"
+      ],
       "automerge": false
     },
     {
-      "description": "The MSRV is declared once, in Cargo.toml rust-version, and restated on four other surfaces that tools/check-claims.sh C1 holds equal to it. Renovate can only ever move ONE of them — the `toolchain:` input this rule disables — so every such update is wrong by construction. It proposed 1.94 to 1.98 on #177, where the former github-actions group would have automerged it on green and left the msrv job compiling on a version the crates do not advertise; C1 going red is the only reason that did not happen. Raising the MSRV is a deliberate edit to all five surfaces at once, not a dependency bump.",
-      "matchManagers": ["github-actions"],
-      "matchDepTypes": ["uses-with"],
-      "matchPackageNames": ["rust"],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "uses-with"
+      ],
+      "matchPackageNames": [
+        "rust"
+      ],
       "enabled": false
     },
     {
-      "description": "The bun version is one claim restated on eight surfaces, and Renovate reaches them through three different managers, so no single bot PR can move all of them. Its own tool-constraint updater owns constraints.bun above; npm owns @types/bun in contracts/ and site/ and the packageManager field in site/package.json; the github-actions manager owns the three bun-version uses-with inputs in ci.yml and the one in site.yml. Until the site became a static export on Workers, a fourth manager, dockerfile, owned two oven/bun image pins in site/Dockerfile, which is where oven/bun below comes from; it stays listed so a reintroduced image falls under the same rule. Each package name here is copied from Renovate's own PR tables — #193 listed bun as tool-constraint and as packageManager, and @types/bun as devDependencies; #177 listed bun as uses-with; and #197, which merged while this PR was open, listed node as final for this very Dockerfile, so the dockerfile manager is demonstrably active on that file and names a FROM by its image name — oven/bun is that same shape two stages up. An earlier revision of this caption called oven/bun inferred, on the grounds that Renovate had never proposed a change to site/Dockerfile. That was wrong twice over: it was checked against local refs rather than the forge, and #197 was already open when it was checked. #193 moved four of the eight to 1.4.0 and automerged unattended on green, leaving ci.yml and the Dockerfile at 1.3.14. Nothing went red, because a partial move of a claim that spans managers is invisible to any gate scoped to one of them. This rule therefore matches by package name rather than by manager, since the manager is the axis that splits the claim — and the first revision of it stopped there, which was half an answer. Package name is a second axis that splits the same claim again, because one tool does not have one package name: each manager resolves it under whichever name its own datasource looks it up by. The npm surfaces are bun and @types/bun, the Dockerfile surface is the image oven/bun, and the renovate-config manager that owns constraints.bun above resolves it on github-releases as oven-sh/bun — the repository, not the image. That fourth name was missing, so #199 proposed constraints.bun 1.3.14 to 1.4.0 while the other three surfaces stayed correctly suppressed in the same Renovate run. That asymmetry is also the evidence: a dependency dashboard showing one rule applied to some of a claim's surfaces and not others distinguishes a missing name from a stale config read, which the timing otherwise invited, since #199 was opened barely two minutes after this rule merged. depName is bun on all four; matchPackageNames matches packageName, so the display name is not what has to be listed. Raising bun is a deliberate edit to all eight surfaces at once, and it is not a dependency bump.",
-      "matchPackageNames": ["bun", "@types/bun", "oven/bun", "oven-sh/bun"],
+      "matchPackageNames": [
+        "bun",
+        "@types/bun",
+        "oven/bun",
+        "oven-sh/bun"
+      ],
       "enabled": false
     },
     {
-      "description": "unicode-width, unicode-segmentation and unicode-properties each carry their own copy of the Unicode tables, and gwk-text asserts at compile time that all three report the same version as its own UNICODE_VERSION. Moving one of them alone is a guaranteed compile error in every job that builds gwk-text, which is how unicode-width 0.2.3 turned the weekly batch into a wall of red. They therefore leave the weekly batch and move as one group, never automerged, together with a deliberate edit to UNICODE_VERSION.",
-      "matchPackageNames": ["unicode-width", "unicode-segmentation", "unicode-properties"],
+      "matchPackageNames": [
+        "unicode-width",
+        "unicode-segmentation",
+        "unicode-properties"
+      ],
       "groupName": "unicode tables",
       "groupSlug": "unicode-tables",
       "automerge": false
     },
     {
-      "description": "unicode-width is held at 0.2.2 until unicode-segmentation and unicode-properties publish tables for the same Unicode version as its newer releases. Lift this cap in the same change that moves all three and UNICODE_VERSION in gwk-text.",
-      "matchPackageNames": ["unicode-width"],
+      "matchPackageNames": [
+        "unicode-width"
+      ],
       "allowedVersions": "<=0.2.2"
     },
     {
-      "description": "libghostty-vt is one claim on three surfaces: the exact pin in Cargo.toml, and LIBGHOSTTY_VT_VERSION and GHOSTTY_COMMIT in crates/gwk-pty/pins.env, which the pty job checks against each other. Renovate can only reach the first, so every update it proposes is wrong by construction. Raising it is a deliberate edit to all three at once.",
-      "matchPackageNames": ["libghostty-vt"],
+      "matchPackageNames": [
+        "libghostty-vt"
+      ],
       "enabled": false
     },
     {
-      "description": "A major release of agent-client-protocol changes the protocol surface gwk-adapter-opencode is written against (since 3.0, AcpAgentConfig, which the adapter imports, sits behind the opt-in, non-default process feature), so it needs a hand change rather than a lock bump. Majors leave the weekly batch for a group of their own and wait for approval on the dependency dashboard. The own group is what keeps the batch moving: Renovate requires dashboard approval for a whole branch when any one upgrade in it does, so a major left in the batch would hold every other update behind the approval box. Minors and patches within the current major still ride the batch.",
-      "matchPackageNames": ["agent-client-protocol"],
-      "matchUpdateTypes": ["major"],
+      "matchPackageNames": [
+        "agent-client-protocol"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "groupName": "agent-client-protocol major",
       "groupSlug": "agent-client-protocol-major",
       "automerge": false,
       "dependencyDashboardApproval": true
     },
     {
-      "description": "specta, specta-serde and specta-typescript generate contracts/bindings.ts, which the contract job compares byte for byte. Renovate cannot regenerate that file, and a new specta release can change the generated types, as rc.27 did by dropping the null from optional fields. They therefore leave the weekly batch and move as one group, never automerged, together with a regenerated and reviewed bindings file.",
-      "matchPackageNames": ["specta", "specta-serde", "specta-typescript"],
+      "matchPackageNames": [
+        "specta",
+        "specta-serde",
+        "specta-typescript"
+      ],
       "groupName": "specta contract",
       "groupSlug": "specta-contract",
       "automerge": false
     },
     {
-      "description": "specta is held at 2.0.0-rc.25, and specta-serde and specta-typescript at 0.0.12, the versions released alongside it. They are capped together because xtask pins the two exporters to the exact versions that pair with the specta pin, so moving one alone does not build. rc.27, with 0.0.14 of the other two, changed the generated contract rather than just its output: it dropped the `?: never` exclusion markers from every tagged union arm in contracts/bindings.ts, keeping them only on arms that have no tag field, and it dropped the null from optional fields on the serialize side. The first loosens a public contract, and the second breaks the two-way envelope guard in contracts/decode.test.ts. No changelog entry names either change, no exporter option restores the markers, and rc.28 reworked the TypeScript output again, so the release-candidate line is not yet a target to follow. Lift this cap when specta publishes a stable 2.0.0, or when upstream states that dropping the markers is intended and will stay, and lift it in the same change that regenerates bindings.ts and updates the decode.test.ts guard.",
-      "matchPackageNames": ["specta", "specta-serde", "specta-typescript"],
+      "matchPackageNames": [
+        "specta",
+        "specta-serde",
+        "specta-typescript"
+      ],
       "allowedVersions": "/^(2\\.0\\.0-rc\\.25|0\\.0\\.12)$/"
     }
   ]

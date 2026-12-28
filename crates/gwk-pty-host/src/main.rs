@@ -47,9 +47,7 @@ const SESSION_STOP: Duration = Duration::from_secs(10);
 async fn main() -> std::process::ExitCode {
     let logger = gwk_pty_host::logging::TracingLogger::new(std::io::stdout(), tracing::Level::INFO);
     if let Err(e) = tracing::subscriber::set_global_default(logger) {
-        // There is no logger yet to report THROUGH — the one place in this
-        // binary a bare stderr line is the honest fallback rather than the
-        // bug rule 4 of `identity/rust-discipline.md` exists to catch.
+        // The logger is unavailable, so report its startup error on stderr.
         eprintln!("gwk-pty-host: could not install the tracing sink: {e}");
     }
 

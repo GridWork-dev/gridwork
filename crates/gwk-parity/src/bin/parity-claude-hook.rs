@@ -12,7 +12,7 @@
 //! public types; this binary invents nothing about the wire.
 //!
 //! `main` is the one place in this crate allowed to be "the end of the
-//! line" per `identity/rust-discipline.md` — a hook subprocess that cannot
+//! line" — a hook subprocess that cannot
 //! read its own stdin or find its socket env var has nothing left to do but
 //! report the failure and exit non-zero.
 

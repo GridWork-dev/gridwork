@@ -620,22 +620,20 @@ jobs:
           persist-credentials: false
       - run: ./tools/leak-scan.sh
       - run: ./tools/check-claims.sh
-      - name: prove every current-stage mirror is compared (seeded violation)
+      - name: prove archive status drift is rejected
         run: |
           set -euo pipefail
           mirror=site/content/docs/quickstart.mdx
-          cp "$mirror" /tmp/quickstart.mdx
-          trap 'cp /tmp/quickstart.mdx "$mirror"' EXIT
-          current="$(grep -oE 'stage [0-9] of 6' README.md | grep -oE '[0-9]' | head -n1)"
-          bumped=$((current % 6 + 1))
-          sed -i -E "s/stage ${current} of 6/stage ${bumped} of 6/" "$mirror"
+          saved="$(mktemp)"
+          cp "$mirror" "$saved"
+          trap 'cp "$saved" "$mirror"; rm -f "$saved"' EXIT
+          sed -i 's/Archived experiment\. No longer developed\./Development continues./' "$mirror"
           if ./tools/check-claims.sh; then
-            echo "check-claims accepted a bumped current-stage mirror ($mirror)" >&2
+            echo "check-claims accepted outdated archive status ($mirror)" >&2
             exit 1
           fi
-          cp /tmp/quickstart.mdx "$mirror"
+          cp "$saved" "$mirror"
           ./tools/check-claims.sh
-          echo "check-claims: bumped current-stage mirror correctly rejected"
       - name: prove an unlisted crate is caught (seeded violation)
         run: |
           set -euo pipefail

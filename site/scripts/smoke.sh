@@ -11,6 +11,7 @@ set -euo pipefail
 base="${1:?usage: smoke.sh <base-url> <expected-sha>}"
 want_sha="${2:?usage: smoke.sh <base-url> <expected-sha>}"
 cd "$(dirname "$0")/.."
+bun scripts/check-local-links.ts
 
 mapfile -t paths < <(grep -oE '<loc>[^<]+</loc>' out/sitemap.xml | sed -E 's#</?loc>##g; s#^https?://[^/]+##; s#^$#/#')
 if [ "${#paths[@]}" -lt 10 ]; then

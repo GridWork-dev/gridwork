@@ -1,5 +1,5 @@
 /**
- * The design-token validator — `outputs/specs/house-standards/SPEC.md` D1, acceptance 1.
+ * Validates public design-token role names and theme scopes.
  *
  * Reads a site's `tokens.config.json` plus its CSS and fails on the four things that make
  * a token system drift: a missing required role, a role that exists in only one theme, a

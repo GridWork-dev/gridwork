@@ -1,16 +1,16 @@
 ---
-title: Protocol
-description: The implemented Unix-socket handshake, bounded JSON and raw PTY framing, backpressure, authentication, subscriptions, commands, and typed errors.
+title: Kernel protocol
+description: Unix socket framing, requests, and event subscriptions.
 ---
 
-{/* curated-from: docs/protocol.md sha256=035ceb5ed2b4d89ed5844047c65d33b30d3e037f131d437b5ec8dfeaa2e22e59 */}
+{/* curated-from: docs/protocol.md sha256=aacad00ad0a85726248d9e430bbdfeec320848f95ec78b2d6491a808f59f494c */}
 
 The client↔kernel contract. Semantics and byte-level framing are locked by
 [ADR 0001](https://github.com/GridWork-dev/gridwork/blob/main/docs/decisions/0001-wire-codec.md). The UDS-only authentication boundary
 is locked by [ADR 0002](https://github.com/GridWork-dev/gridwork/blob/main/docs/decisions/0002-listener-before-auth.md).
 
 > **This is implemented.** The daemon, the socket, the framing, the handshake,
-> the request surface and event subscriptions are all in the tree and certified
+> the request surface and event subscriptions are all in the tree and tested
 > against a real PostgreSQL — `gw` is a client of exactly what is described
 > below. `cargo install gridwork` gets you the client; the daemon runs from the
 > same binary (`gw daemon`, or `cargo run -p gridwork -- daemon` from a clone).
@@ -64,22 +64,37 @@ claiming continuity across one.
 
 `pty_input_delivery` and `pty_control` negotiate generation-addressed reverse delivery;
 `pty_start` identifies the resident host connection that receives starts. Input, resize,
-and stop are authority-gated metadata commands, delivered only after commit through the
-bounded owner-connection control queue. Delivery-bearing commands use dedicated request
-variants so capability checks and post-commit host delivery cannot be bypassed. A start
-carries only a declared template name and session id; program, arguments, cwd, `env:NAME`
-references, and geometry come from the kernel catalog. Arbitrary executable data never
-crosses a start request.
+and stop are authority-gated metadata commands, delivered only after commit through
+the bounded owner-connection control queue; resize and stop name `{session_id, generation}`
+so they cannot cross a reclaimed lifetime. These delivery-bearing commands are refused on
+the generic `submit_command` request and must use their dedicated request variants, which is
+where capability checks and post-commit host delivery run. A start carries a declared template
+name and a session id only. The host re-reads the active `pty_session_template` projection for
+program, arguments, cwd, `env:NAME` environment references, and initial geometry; the resident
+host resolves those references at spawn time, and the child inherits no host environment beyond
+that declared map. Environment values never enter the event log or projection. Arbitrary
+executable data never crosses the start request.
+The authority-gated request remains baseline JSON and does not negotiate the host-only
+`pty_start` receiving role. A replacement start-manager connection supersedes the prior route,
+and ended local sessions are reaped on a bounded resident cadence.
 
-Each append creates a durable pending-delivery row. Explicit host refusals settle as
-failed; a disconnect or expired/orphaned claim after dispatch settles as terminally
-`indeterminate`, and is never redelivered. The host retains applied event ids until the
-kernel confirms durable settlement. If that confirmation is lost, reconnect reasserts the
-applied acknowledgement: delivered rows confirm again and indeterminate rows reconcile to
-delivered. All three terminal outcomes replay without another host side effect.
+The event append creates a durable pending-delivery row in the same transaction. An attempt
+takes a short database lease, releases the transaction before waiting on the host, and settles
+the row from the connection-checked application acknowledgement. Failure before dispatch releases
+the claim for retry; an explicit host refusal is terminal and does not reconnect the publisher
+or block a later stop. A disconnect or expired/orphaned claim after dispatch is terminally
+`indeterminate` because the host may already have applied the control; the kernel never recycles
+that claim into an unsafe duplicate side effect. Applied, failed, and indeterminate replays return
+their durable result without another control. The host keeps a bounded event-id dedup window for
+the crash interval between applying a control and committing its acknowledgement. After durable
+settlement the kernel sends `pty_delivery_settled`, which lets the host forget that event id. If
+that frame is lost, a reconnect reasserts retained applied acknowledgements: delivered rows simply
+confirm settlement, while indeterminate rows reconcile to delivered. A saturated unsettled window
+refuses new applications rather than evicting an identity that could still retry.
 
-All declared, published, and requested PTY geometries are bounded to 1,000 cells per axis
-and 100,000 cells total before resident grid allocation.
+All declared, published, and requested PTY geometries are bounded to 1,000 cells per axis and
+100,000 cells total before resident grid allocation. The compact interned wire representation
+does not relax that in-memory bound.
 
 One raw seed is accepted per session generation. A session then retains at most 1,024 raw
 events and 8 MiB; reaching either bound refuses the publisher, whose reconnect creates a
@@ -134,4 +149,4 @@ The envelope field reference and the four state machines' full edge tables
 are generated from the canonical Rust source — read them in
 `contracts/bindings.ts` (types), `schema/0001_contract.sql` (DDL + edge
 seed), and `crates/gwk-domain/src/fsm.rs` (the tables themselves).
-`gwk-cert` certifies any exported stream against them.
+`gwk-cert` checks exported GridWork streams against them.

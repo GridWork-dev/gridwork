@@ -1,12 +1,7 @@
 import { SITE_ORIGIN, absolute } from "@/lib/site-url";
 
-// schema.org JSON-LD. The entity graph roots at the GridWork Digital hub, which
-// owns the authoritative Organization and Brand nodes; this site emits
-// REFERENCE nodes carrying only @id plus what is true from here, so the two
-// surfaces reconcile on the IRI instead of racing to restate each other. The
-// hub's origin is not live yet — an @id is a name, not a fetch, so the edge is
-// correct today and resolves the day it ships. The visible footer backlink is
-// deliberately NOT here: that one waits for a page a reader can actually open.
+// The GridWork hub defines the Organization and Brand IDs. This site
+// references those same IDs so both sites describe the same entities.
 //
 // Data blocks are inert, not executable script, so the CSP's script-src does
 // not apply to them.
@@ -15,7 +10,7 @@ import { SITE_ORIGIN, absolute } from "@/lib/site-url";
 // version, and the first-publish date, which is the crates.io timestamp for
 // gwk-domain 0.0.1. No install counts, no users, no adoption.
 
-const HUB_ORIGIN = "https://gridworkdigital.com";
+const HUB_ORIGIN = "https://gridwork.dev";
 const organizationId = `${HUB_ORIGIN}/#organization`;
 const brandId = `${HUB_ORIGIN}/#gridwork`;
 const repository = "https://github.com/GridWork-dev/gridwork";
@@ -25,14 +20,13 @@ export function StructuredData() {
     "@type": "Organization",
     "@id": organizationId,
     name: "GridWork",
-    legalName: "GridWork Digital LLC",
     url: HUB_ORIGIN,
   };
 
   const brand = {
     "@type": "Brand",
     "@id": brandId,
-    name: "gridwork",
+    name: "GridWork",
     url: SITE_ORIGIN,
   };
 
@@ -49,7 +43,7 @@ export function StructuredData() {
     operatingSystem: "Linux, macOS",
     url: SITE_ORIGIN,
     description:
-      "An agent operating system for the terminal: one Rust binary, one append-only event log as the source of truth, and a TUI as the only surface.",
+      "Archived Rust experiment for running agent terminals and tracking work in an append-only log.",
     codeRepository: repository,
     programmingLanguage: "Rust",
     license: "https://www.apache.org/licenses/LICENSE-2.0",

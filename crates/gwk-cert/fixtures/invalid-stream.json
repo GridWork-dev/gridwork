@@ -1,0 +1,68 @@
+[
+  {
+    "event_id": "evt-map-1",
+    "project_id": "paper-lantern",
+    "aggregate_type": "task",
+    "aggregate_id": "map",
+    "aggregate_version": 1,
+    "event_type": "task_created",
+    "schema_version": 1,
+    "global_sequence": "1",
+    "occurred_at": "2026-01-01T00:00:00Z",
+    "appended_at": "2026-01-01T00:00:00Z",
+    "actor": {
+      "kind": "kernel"
+    },
+    "origin": {
+      "system": "kernel"
+    },
+    "idempotency_key": "new-map",
+    "payload": {}
+  },
+  {
+    "event_id": "evt-map-2",
+    "project_id": "paper-lantern",
+    "aggregate_type": "task",
+    "aggregate_id": "map",
+    "aggregate_version": 2,
+    "event_type": "task_state_changed",
+    "schema_version": 1,
+    "global_sequence": "2",
+    "occurred_at": "2026-01-01T00:00:00Z",
+    "appended_at": "2026-01-01T00:00:00Z",
+    "actor": {
+      "kind": "kernel"
+    },
+    "origin": {
+      "system": "kernel"
+    },
+    "idempotency_key": "cancel-map",
+    "payload": {
+      "from": "submitted",
+      "to": "canceled"
+    }
+  },
+  {
+    "event_id": "evt-map-3",
+    "project_id": "paper-lantern",
+    "aggregate_type": "task",
+    "aggregate_id": "map",
+    "aggregate_version": 3,
+    "event_type": "task_state_changed",
+    "schema_version": 1,
+    "global_sequence": "2",
+    "occurred_at": "2026-01-01T00:00:00Z",
+    "appended_at": "2026-01-01T00:00:00Z",
+    "actor": {
+      "kind": "kernel"
+    },
+    "origin": {
+      "system": "kernel"
+    },
+    "idempotency_key": "cancel-map",
+    "payload": {
+      "from": "canceled",
+      "to": "working"
+    }
+  }
+]

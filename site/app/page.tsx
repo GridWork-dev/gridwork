@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 import { CopyCommand } from "@/components/copy-command";
@@ -8,22 +9,22 @@ const sourceFilesUrl = `${sourceUrl}/blob/main`;
 const architecture = [
   [
     "One log",
-    "Every platform truth is a projection of one append-only event log.",
+    "The console reads projections of the kernel’s append-only event log.",
     "/docs/architecture",
   ],
   [
-    "A kernel, not a wrapper",
-    "The daemon owns storage, attention, authority, workflows, and worktrees.",
+    "PostgreSQL kernel",
+    "The daemon writes the log and records tasks, runs, worktrees, and budgets.",
     "/docs/architecture",
   ],
   [
-    "Terminal-native",
+    "Terminal console",
     "The intended human surface is a TUI, with no web console.",
     "/docs/architecture",
   ],
   [
-    "Engine-agnostic",
-    "Adapters use ACP, engine hooks, and PTY; control never rides keystrokes.",
+    "Agent terminals",
+    "The PTY host starts each agent’s own terminal screen and passes it key presses.",
     "/docs/protocol",
   ],
 ] as const;
@@ -31,14 +32,19 @@ const architecture = [
 const stages = [
   ["01", "Contract", "shipped", "The shared language and conformance surface."],
   ["02", "Kernel", "shipped", "The sole writer, projections, blobs, attention, and authority."],
-  ["03", "Engines", "shipped", "PTY and agent-control adapters, certified by the parity matrix."],
-  ["04", "Console", "shipped", "Five lenses over one estate: hall, work, fleet, flow, term."],
-  ["05", "Workspace", "current", "A daily-driver terminal multiplexer."],
+  [
+    "03",
+    "Engines",
+    "partial",
+    "The host runs terminals. A separate harness exercised adapter control.",
+  ],
+  ["04", "Console", "five views built", "Hall, Work, Fleet, Flow and Term."],
+  ["05", "Workspace", "unfinished", "Tabs, splits, and panes that attach to hosted sessions."],
   [
     "06",
     "Context runtime",
-    "planned",
-    "Skills, memory, and knowledge as measured, receipted surfaces.",
+    "unfinished",
+    "Context types, manifest compiler, and verifier. Integration never shipped.",
   ],
 ] as const;
 
@@ -91,9 +97,14 @@ const crates = [
     "gwk-pty-host",
     null,
     "Resident PTY engine host: session registry, spawn, detach/reattach routing",
-    "in tree, unpublished — not in cargo install gridwork until its own release",
+    "in tree, unpublished",
   ],
-  ["gwk-adapter-*", null, "Per-engine ACP + hooks adapters", "in tree, unpublished"],
+  [
+    "gwk-adapter-*",
+    null,
+    "Native terminal launchers and standalone control adapters",
+    "in tree, unpublished",
+  ],
   [
     "gwk-parity",
     null,
@@ -141,7 +152,7 @@ export default function HomePage() {
 
           <span className="landing-status-segment landing-status-optional">apache-2.0</span>
           <Link className="landing-stage" href="/docs/roadmap">
-            stage 5/6 · workspace
+            archived experiment
           </Link>
           <span className="landing-status-segment landing-status-optional">pre-1.0</span>
 
@@ -161,11 +172,10 @@ export default function HomePage() {
         <section className="landing-hero" aria-labelledby="landing-title">
           <div className="landing-shell landing-hero-grid">
             <div className="landing-hero-copy">
-              <p className="landing-kicker">Built in the open</p>
-              <h1 id="landing-title">An agent operating system for the terminal.</h1>
+              <h1 id="landing-title">GridWork</h1>
               <p className="landing-lede">
-                GridWork is the operating layer for a fleet of coding agents: one append-only event
-                log, one kernel, and one place that says what needs a human.
+                An archived terminal program for running coding-agent terminals and tracking work in
+                an append-only event log.
               </p>
 
               <div className="landing-actions">
@@ -202,20 +212,15 @@ export default function HomePage() {
               </dl>
             </div>
 
-            <div
-              className="landing-terminal"
-              aria-label="Certified stream and kernel health command transcript"
-            >
-              {/* Same reason as the crates table: the transcript scrolls, so it has to
-                  be reachable by keyboard. */}
-              {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-              <pre tabIndex={0}>
-                <code>{`$ cargo run -p gwk-cert -- crates/gwk-cert/fixtures/valid-stream.json
-[]
-gwk-cert: certified — 16 events, 0 findings
-$ gw kernel health
-{"type":"health","ready":true,"sealed":true}`}</code>
-              </pre>
+            <div className="landing-terminal">
+              <Image
+                src="/og.png"
+                width={1280}
+                height={640}
+                alt="GridWork's Tasks view with three invented coding tasks and agent attempts"
+                priority
+                style={{ width: "100%", height: "auto", display: "block" }}
+              />
             </div>
           </div>
         </section>
@@ -228,12 +233,13 @@ $ gw kernel health
               <CopyCommand />
             </div>
             <div className="landing-install-line">
-              <code>cargo build --workspace # stable Rust · msrv 1.94</code>
+              <code>cargo build --locked # stable Rust · msrv 1.94</code>
             </div>
             <p className="landing-install-warning">
-              <strong>Pre-1.0: expect breakage.</strong> Schemas, protocols, and the binary change
-              without notice until 1.0. The headless CLI needs PostgreSQL 16 and separate admin and
-              runtime roles. <Link href="/docs/quickstart">Review the prerequisites</Link>.
+              <strong>Archived experiment. No longer developed.</strong> The published 0.0.3 release
+              keeps the Flow view empty because of a bug. Build from source for the fix. The CLI
+              needs PostgreSQL 16 and separate admin and runtime roles.{" "}
+              <Link href="/docs/quickstart">Try it locally</Link>.
             </p>
           </div>
         </section>
@@ -242,8 +248,8 @@ $ gw kernel health
           <div className="landing-section-heading">
             <h2 id="truth-title">Where it actually is</h2>
             <p>
-              Pre-alpha, at <strong>stage 5 of 6</strong>. The contract, kernel, engines, and
-              console are done; the workspace multiplexer is the work now.
+              The kernel shipped. Five console views were built. The engine host ran terminals. Full
+              structured control and the integrated Context Runtime remained unfinished.
             </p>
           </div>
 
@@ -254,28 +260,28 @@ $ gw kernel health
               </h3>
               <ul>
                 <li>The contract and kernel are published.</li>
-                <li>Certification runs against a real PostgreSQL 16.</li>
-                <li>The performance envelope is measured, not asserted.</li>
+                <li>The kernel was tested against PostgreSQL 16.</li>
+                <li>A performance test exists. No current results are published.</li>
                 <li>
                   The headless <code>gw</code> CLI speaks the kernel protocol.
                 </li>
                 <li>
-                  <code>gw tui</code> opens five live lenses over the estate.
+                  <code>gw tui</code> opens five views. Source builds show the live event log.
                 </li>
               </ul>
             </section>
 
             <section aria-labelledby="not-built-title">
               <h3 id="not-built-title">
-                <span aria-hidden="true">◇</span> Not built yet
+                <span aria-hidden="true">◇</span> Unfinished
               </h3>
               <ul>
+                <li>The recording format, decoder, and replay panel were never connected.</li>
                 <li>
-                  The exportable-as-evidence half of replay — recordings replay in the console, but
-                  not yet ledger-synced.
+                  Tabs and panes work. Workspace scrollback and the integrated Context Runtime were
+                  unfinished.
                 </li>
-                <li>The workspace: the real multiplexer.</li>
-                <li>Engine host packaging — a separate, unpublished process until 1.0.</li>
+                <li>Engine host packaging. The host remained a separate, unpublished process.</li>
               </ul>
             </section>
           </div>
@@ -317,10 +323,7 @@ $ gw kernel health
         <section className="landing-roadmap landing-shell" aria-labelledby="roadmap-title">
           <div className="landing-section-heading">
             <h2 id="roadmap-title">Six stages, in order</h2>
-            <p>
-              Stages land when their gates are green. Contract, kernel, engines, and console have
-              shipped; the workspace is current.
-            </p>
+            <p>The work reached stage 5, with integration gaps in the engine and console stages.</p>
           </div>
 
           <ol className="landing-stage-list">
@@ -339,11 +342,10 @@ $ gw kernel health
           </ol>
 
           <div className="landing-principles">
-            <h3>Principles that won&apos;t move</h3>
+            <h3>Principles it was built on</h3>
             <ul>
-              <li>One append-only log owns every truth; user interfaces are projections of it.</li>
+              <li>The console reads projections from the append-only log.</li>
               <li>The kernel is the sole writer; clients are thin.</li>
-              <li>Control never rides keystrokes.</li>
               <li>Terminal only. No web console.</li>
             </ul>
           </div>
@@ -355,36 +357,12 @@ $ gw kernel health
 
         <section className="landing-provenance landing-shell" aria-labelledby="provenance-title">
           <div className="landing-section-heading">
-            <h2 id="provenance-title">Built by the thing it builds</h2>
+            <h2 id="provenance-title">How it was built</h2>
             <p>
-              The public repository begins after months of agent-operated software work, with
-              authorship stated plainly.
+              Built July to September 2026, with security updates until November. AI agents wrote
+              most of the code.
             </p>
           </div>
-
-          <dl className="landing-provenance-facts">
-            <div>
-              <dt>7,300+</dt>
-              <dd>contributions in the measured window</dd>
-            </div>
-            <div>
-              <dt>5 mo</dt>
-              <dd>through July 2026</dd>
-            </div>
-            <div>
-              <dt>1 public repo</dt>
-              <dd>the first from this operating system</dd>
-            </div>
-          </dl>
-
-          <p className="landing-provenance-disclosure">
-            This profile&apos;s contribution graph is the receipt — 7,300+ contributions in the five
-            months to July 2026, nearly all agent-authored, and until this repo, all of it in
-            private repos. This is the first public one, and the agents that produced that graph are
-            writing this codebase too: most commits here are agent-authored under human direction
-            and review. That&apos;s disclosed as a fact, not a caveat — the same gates apply
-            regardless of who typed the code.
-          </p>
 
           <p className="landing-section-route">
             <a href={sourceUrl} rel="noreferrer">
@@ -423,9 +401,10 @@ $ gw kernel health
               </ul>
             </div>
             <p className="landing-second-reader">
-              <strong>Independent second reader.</strong> Every clean-room change gets an additional
-              fresh-context review with no exposure to the implementing session. The reader is not a
-              second human, and the status check does not claim reviewer independence.
+              <strong>Independent second reader.</strong> The clean-room policy requires an
+              additional fresh-context review with no exposure to the implementing session. The
+              reader is not a second human, and the status check does not claim reviewer
+              independence.
             </p>
           </div>
 
@@ -436,10 +415,10 @@ $ gw kernel health
 
         <section className="landing-crates landing-shell" aria-labelledby="crates-title">
           <div className="landing-section-heading">
-            <h2 id="crates-title">Crates, without padding the surface</h2>
+            <h2 id="crates-title">Crates</h2>
             <p>
-              Published contract and kernel crates sit beside the engine and TUI work that remains
-              planned.
+              The published CLI includes the kernel and console. The engine host, adapters, and
+              context crates remain in the repository.
             </p>
           </div>
 
@@ -455,7 +434,7 @@ $ gw kernel health
             tabIndex={0}
           >
             <table>
-              <caption>Published and planned crates · stable Rust, MSRV 1.94</caption>
+              <caption>Published and in-tree crates · stable Rust, MSRV 1.94</caption>
               <thead>
                 <tr>
                   <th scope="col">Crate</th>
@@ -475,7 +454,7 @@ $ gw kernel health
               <tfoot>
                 <tr>
                   <td colSpan={3}>
-                    Before contributing, review the prerequisites and enforced gates in{" "}
+                    For local builds, see{" "}
                     <a href={`${sourceFilesUrl}/CONTRIBUTING.md`} rel="noreferrer">
                       CONTRIBUTING.md
                     </a>
@@ -498,8 +477,8 @@ $ gw kernel health
             <span>One log. One kernel. Terminal only.</span>
             <span>
               by{" "}
-              <a href="https://gridworkdigital.com" rel="noreferrer">
-                GridWork Digital
+              <a href="https://gridwork.dev" rel="noreferrer">
+                GridWork
               </a>
             </span>
           </p>

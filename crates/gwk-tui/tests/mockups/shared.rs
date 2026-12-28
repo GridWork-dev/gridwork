@@ -116,8 +116,8 @@ pub fn short_role(role: &str) -> &str {
 ///
 /// Rounding is per-value, so a column of rounded rows can differ from a
 /// rounded total by a cent or two. Totals are always folded from unrounded
-/// micros and are the authority; the caveat is recorded in DESIGN-NOTES
-/// rather than papered over by rounding the total to match its rows.
+/// micros. The difference is shown rather than papered over by rounding
+/// the total to match its rows.
 pub fn dollars(micros: u64) -> String {
     let cents = (micros + 5_000) / 10_000;
     format!("${}.{:02}", cents / 100, cents % 100)

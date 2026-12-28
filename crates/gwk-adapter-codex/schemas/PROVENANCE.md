@@ -24,6 +24,12 @@ files are vendored here.** `v1/` (two files: `InitializeParams`/
 speaks the legacy generation, so vendoring it would be pinning a surface
 nothing in this crate reads.
 
+The generator and its protocol definitions are from OpenAI Codex
+[`rust-v0.146.0`](https://github.com/openai/codex/tree/rust-v0.146.0).
+The upstream [Apache-2.0 license](https://github.com/openai/codex/blob/rust-v0.146.0/LICENSE)
+and [notice](https://github.com/openai/codex/blob/rust-v0.146.0/NOTICE) apply.
+See the repository root `LICENSE` and `NOTICE`.
+
 ## Why a subset, not the whole bundle
 
 The full run outputs 300+ files (every request, response, and notification
@@ -62,7 +68,5 @@ for schema files rather than `SPECS.md` rows) is the same discipline
 whatever `codex` binary is on `PATH` and diffs its output, file for file,
 against what's vendored here. It **skips with a printed message** when no
 `codex` binary is on `PATH`, or when the installed CLI reports a version
-other than the pin above — public CI has neither, by design (`docs/PARITY.md`:
-"public CI... must never acquire an engine binary, an engine login, or a
-network path to either"). Where a live `codex` at the pinned version IS
+other than the pin above — public CI has neither. Where a live `codex` at the pinned version IS
 present, the test is a real verification, not a skip.

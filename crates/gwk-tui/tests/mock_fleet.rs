@@ -42,7 +42,7 @@
 //!   NO bar or sparkline glyph, and Unicode block elements are
 //!   East-Asian-Width Ambiguous — inadmissible under the theme's own rule.
 //!   A real time axis therefore needs either ASCII bars (this) or a new
-//!   admissible mark; recorded as an open ask in DESIGN-NOTES.
+//!   admissible mark.
 //! - `AttemptState` has ten variants against `AgentState`'s eleven; the
 //!   mapping is explicit in [`attempt_glyph_state`], with `Leased` (no
 //!   Hall equivalent) reading as `queued` and `Succeeded` as `done`.

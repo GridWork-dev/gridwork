@@ -8,7 +8,7 @@ allowed-tools:
   - Grep
 metadata:
   team: infra
-  owner: liam
+  owner: sample-author
 ---
 
 Every top-level key here is in `PORTABLE_CORE_FIELDS`, so nothing lands in the

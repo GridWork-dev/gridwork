@@ -1,5 +1,5 @@
 /**
- * The house design-token contract — `outputs/specs/house-standards/SPEC.md` D1.
+ * Validates public design-token role names and theme scopes.
  *
  * Every GridWork site keeps its OWN prefix and its OWN values. What is shared is the
  * vocabulary below and the theme mechanism: a reader who knows one site's tokens can
@@ -61,7 +61,7 @@ export const REQUIRED_ROLE_NAMES = Object.keys(REQUIRED_ROLES) as Role[];
  * Roles whose value cannot depend on theme polarity. A typeface is the same face in dark
  * mode, so demanding it in both alternate blocks buys a duplicate declaration that says
  * nothing — and a validator that mandates dead CSS teaches people to distrust it.
- * `dev-profile` hit this on first adoption (2026-08-13) and worked around it with a
+ * A consumer hit this on first adoption (2026-08-13) and worked around it with a
  * comment; the fix belongs here.
  *
  * These are still REQUIRED on `:root`. Only the theme-gap check skips them. Shadows are

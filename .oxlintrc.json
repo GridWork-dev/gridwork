@@ -28,7 +28,7 @@
   // `tools/oxlint-config/` is the vendored house floor, byte-pinned against its canonical
   // copy by tools/vendored-config-drift.test.ts. Linting it can only produce findings that are
   // unfixable here by construction: the fix belongs upstream, and applying it locally is
-  // the exact fork D3 exists to prevent.
+  // the divergence the local lint policy prevents.
   //
   // `site/tools/design-tokens/` is the same class — the vendored token contract and its
   // validator, byte-pinned by the same test. It lands under site/ rather than tools/ only

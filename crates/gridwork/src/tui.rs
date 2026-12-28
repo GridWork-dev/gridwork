@@ -434,6 +434,7 @@ struct ConsoleModel {
     shell: ShellState,
     estate: EstateSnapshot,
     board: BoardState,
+    event_resume_cursor: Option<Seq>,
     queue: QueueState,
     config: ConfigState,
     config_repository: Option<ConfigRepository>,
@@ -525,8 +526,6 @@ impl ConsoleHits {
 
 async fn run_workspace(start: WorkspaceStart, requested_motion: MotionMode) -> Result<(), Failure> {
     let attach_started = Instant::now();
-    let subscribe_from_estate = start.subscribe_from_estate;
-    let requested_event_cursor = start.event_cursor;
     // Before the socket, so a theme typo costs a refusal rather than a
     // connected console that silently paints Signal. `gw theme` refuses the
     // same file for the same reason: a workspace that quietly reverts is
@@ -536,9 +535,15 @@ async fn run_workspace(start: WorkspaceStart, requested_motion: MotionMode) -> R
     let mut data = connect().await?;
     let mut events = EventIndex::default();
     let estate = refresh_estate(&mut data, &mut events).await?;
+    let event_cursor = start.event_cursor.or_else(|| {
+        start
+            .subscribe_from_estate
+            .then(|| subscription_cursor(&estate))
+            .flatten()
+    });
     let board = event_board(
         start.surface.board_view().unwrap_or(BoardView::Dag),
-        start.event_cursor,
+        event_cursor,
         start.aggregate_type,
         start.event_type,
         true,
@@ -558,6 +563,7 @@ async fn run_workspace(start: WorkspaceStart, requested_motion: MotionMode) -> R
         shell: ShellState::new(start.surface),
         estate,
         board,
+        event_resume_cursor: event_cursor,
         queue,
         config,
         config_repository,
@@ -627,12 +633,7 @@ async fn run_workspace(start: WorkspaceStart, requested_motion: MotionMode) -> R
         terminal_env.stdout_is_tty,
     );
     let mut stream_client = connect().await?;
-    let cursor = requested_event_cursor.or_else(|| {
-        subscribe_from_estate
-            .then(|| subscription_cursor(&model.estate))
-            .flatten()
-    });
-    let mut stream_id = stream_client.subscribe(cursor).await?;
+    let mut stream_id = stream_client.subscribe(event_cursor).await?;
     let mut stream = ControlPump::start(stream_client);
 
     let restore = TerminalRestore::install();
@@ -798,6 +799,7 @@ async fn workspace_loop(
                                 .map(|event| PtySessionId::new(event.aggregate_id.as_str()))
                                 .collect();
                             let session_ended = !ended_lifetimes.is_empty();
+                            model.event_resume_cursor = Some(cursor);
                             append_event_batch(&mut model.board, batch.clone(), Some(cursor));
                             events.ingest(batch).map_err(estate_failure)?;
                             if workspace_changed {
@@ -840,7 +842,7 @@ async fn workspace_loop(
                             }
                             let mut replacement = connect().await?;
                             *stream_id = replacement
-                                .subscribe(last_cursor.or_else(|| subscription_cursor(&model.estate)))
+                                .subscribe(last_cursor.or(model.event_resume_cursor))
                                 .await?;
                             *stream = ControlPump::start(replacement);
                             model.shell.set_notice(format!("event stream resumed after close ({code})"));
@@ -2896,8 +2898,8 @@ async fn refresh_config(
 }
 
 fn config_repository_root() -> Result<std::path::PathBuf, std::io::Error> {
-    Ok(std::env::var_os("GRIDWORK_CORE_ROOT")
-        .or_else(|| std::env::var_os("GRIDWORK_CORE_REPO"))
+    Ok(std::env::var_os("GWK_CONFIG_ROOT")
+        .or_else(|| std::env::var_os("GWK_CONFIG_REPO"))
         .map(std::path::PathBuf::from)
         .unwrap_or(std::env::current_dir()?))
 }
@@ -3184,7 +3186,6 @@ fn event_board(
 
 fn append_event_batch(state: &mut BoardState, events: Vec<EventEnvelope>, cursor: Option<Seq>) {
     state.events.extend(events);
-    state.event_tail.cursor = cursor.or(state.event_tail.cursor);
     if state.view == BoardView::Events {
         state.watermark = cursor.or(state.watermark);
     }
@@ -3890,6 +3891,22 @@ mod tests {
         };
 
         assert_eq!(subscription_cursor(&estate), Some(Seq::new(7)));
+    }
+
+    #[test]
+    fn delivered_events_remain_visible_after_cursor_advances() {
+        let mut state = event_board(BoardView::Events, Some(Seq::new(7)), None, None, true);
+        append_event_batch(&mut state, vec![event(7), event(8)], Some(Seq::new(8)));
+        append_event_batch(&mut state, vec![event(9)], Some(Seq::new(9)));
+
+        assert_eq!(
+            board::target_order(&state),
+            [
+                BoardTarget::Event(EventId::new("event-9")),
+                BoardTarget::Event(EventId::new("event-8")),
+            ],
+        );
+        assert_eq!(state.watermark, Some(Seq::new(9)));
     }
 
     #[test]

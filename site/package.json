@@ -7,6 +7,7 @@
     "build": "bun test && bun run assets:sync && bun run check:docs && next build",
     "check:docs": "bun scripts/check-doc-freshness.ts",
     "check:tokens": "bun run tools/design-tokens/index.ts tokens.config.json",
+    "check:links": "bun scripts/check-local-links.ts",
     "knip": "knip",
     "parity": "bun scripts/parity.ts",
     "test": "bun test",
@@ -17,7 +18,7 @@
     "fumadocs-core": "16.15.4",
     "fumadocs-mdx": "15.4.0",
     "fumadocs-ui": "16.15.4",
-    "next": "16.4.1",
+    "next": "16.4.6",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "zod": "4.6.6"
@@ -35,7 +36,10 @@
     "postcss": "8.5.26",
     "tailwindcss": "4.3.3",
     "typescript": "7.0.2",
-    "vite": "8.2.4"
+    "vite": "8.2.6"
+  },
+  "overrides": {
+    "tinypool": "2.1.2"
   },
   "packageManager": "bun@1.3.14"
 }

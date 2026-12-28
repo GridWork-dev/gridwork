@@ -458,7 +458,7 @@ fn gate(
         // in only one direction.
         decided_by: (!matches!(verdict, GateVerdict::Pending)).then(|| Actor {
             kind: "operator".into(),
-            id: Some("liam".into()),
+            id: Some("demo-reviewer".into()),
         }),
         verdict,
         chosen_option: chosen.map(str::to_owned),
