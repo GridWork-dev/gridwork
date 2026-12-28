@@ -3,7 +3,7 @@
   "pages": [
     {
       "destination": "content/docs/index.mdx",
-      "sha256": "041c5d3d67b863f009663256865ec1fefbca1e0213fac3f070eeeea37cb3c430",
+      "sha256": "a2f7009fe805ce0c1950d401a67ca71c8ed5c706be0960eae4c08b9ae8e2bee8",
       "sources": [
         {
           "path": "README.md"
@@ -12,7 +12,7 @@
     },
     {
       "destination": "content/docs/quickstart.mdx",
-      "sha256": "5dddc34687133513214d75d2b1a8d120872384573988299fdd0e8ed140d8bd14",
+      "sha256": "39d23f5f256302cdd417af850c1e103e465f8d63e85d8e6caca6365848af3db0",
       "sources": [
         {
           "path": "README.md"
@@ -21,7 +21,7 @@
     },
     {
       "destination": "content/docs/architecture.mdx",
-      "sha256": "94059e9fa07c5cbdf4471d85ff83e2772fffae3d50bbeef8cafe864df5f367bf",
+      "sha256": "f6893ef5dae3b28a438342173d23d47142e0dd16e8e44fdef1a462f644895433",
       "sources": [
         {
           "path": "docs/architecture.md"
@@ -30,7 +30,7 @@
     },
     {
       "destination": "content/docs/protocol.mdx",
-      "sha256": "267818fef5c7b2e22248bae5c769d7bec1dfcba140ddbd53b0050d0b1a1d8e18",
+      "sha256": "846b247cf42542961a3e8bae53255986bb56b3b1f9338e5d592063c2feb09147",
       "sources": [
         {
           "path": "docs/protocol.md"
@@ -39,7 +39,7 @@
     },
     {
       "destination": "content/docs/parity.mdx",
-      "sha256": "5933339bbf02e1d582ad2e590b8d01e818de15aad0f5f1fe18d2ed1f5133d897",
+      "sha256": "9ffa21f9b24420c595bdfe421e9bd595a5ffdf25e92ca9288e9c3929c33e70fb",
       "sources": [
         {
           "path": "docs/PARITY.md"
@@ -57,7 +57,7 @@
     },
     {
       "destination": "content/docs/security/index.mdx",
-      "sha256": "bf707df2dec077193a95ca8dbee8ec091d01bc8faacb7fc3efdc1231b81718d6",
+      "sha256": "2f6fbf077c9cfcaf09bcf6f8f167b6d6115aeb085e487baec8faa958fdb88bd2",
       "sources": [
         {
           "path": "docs/security/THREAT_MODEL.md"
@@ -69,7 +69,7 @@
     },
     {
       "destination": "content/docs/derivation/index.mdx",
-      "sha256": "db4d7de80cffff0e39fd3f80eda469c6823b061716923ace2efc6f063778b80b",
+      "sha256": "73a1f37a4ab1f677efbacafd65c4aa61f2eb6dced487444e77e83e5a53454147",
       "sources": [
         {
           "path": "CLEANROOM.md"
@@ -96,7 +96,7 @@
     },
     {
       "destination": "content/docs/derivation/reviews.mdx",
-      "sha256": "86b7bb49efaf6119b117628b10438e7905dacdf049a398c340dd307d6961f75d",
+      "sha256": "a7a9484b455ce8c6aea866bd305274a18e3feedafee0f271f7eb69b1b2061ce1",
       "sources": [
         {
           "path": "docs/derivation/reviews"
@@ -105,7 +105,7 @@
     },
     {
       "destination": "content/docs/roadmap.mdx",
-      "sha256": "8e3380d3f02714cefb74476fa1af9cdbab64ba163d973b7e0ab240aee947bb17",
+      "sha256": "6ce3a787a7883f8a3936146e25bcf50ff72b8d5c6a9a7e6c263f3250565ed1c7",
       "sources": [
         {
           "path": "ROADMAP.md"

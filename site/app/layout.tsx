@@ -20,9 +20,9 @@ const mono = JetBrains_Mono({
   variable: "--gws-font-signal",
 });
 
-const title = "GridWork — an agent operating system for the terminal";
+const title = "GridWork — archived terminal experiment";
 const description =
-  "GridWork is an open, pre-1.0 agent operating system for the terminal. Its Rust contract and event-sourced kernel ship today; engines and TUI are in progress.";
+  "GridWork is an archived Rust experiment for running and tracking coding agents from one event log.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_ORIGIN),
@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     siteName: "GridWork",
     title,
     description,
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: title }],
+    images: [{ url: "/og.png", width: 1280, height: 640, alt: "GridWork Tasks view" }],
   },
   twitter: {
     card: "summary_large_image",

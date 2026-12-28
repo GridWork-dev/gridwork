@@ -15,7 +15,7 @@ import { SITE_ORIGIN, absolute } from "@/lib/site-url";
 // version, and the first-publish date, which is the crates.io timestamp for
 // gwk-domain 0.0.1. No install counts, no users, no adoption.
 
-const HUB_ORIGIN = "https://gridworkdigital.com";
+const HUB_ORIGIN = "https://gridwork.dev";
 const organizationId = `${HUB_ORIGIN}/#organization`;
 const brandId = `${HUB_ORIGIN}/#gridwork`;
 const repository = "https://github.com/GridWork-dev/gridwork";
@@ -25,14 +25,13 @@ export function StructuredData() {
     "@type": "Organization",
     "@id": organizationId,
     name: "GridWork",
-    legalName: "GridWork Digital LLC",
     url: HUB_ORIGIN,
   };
 
   const brand = {
     "@type": "Brand",
     "@id": brandId,
-    name: "gridwork",
+    name: "GridWork",
     url: SITE_ORIGIN,
   };
 
@@ -49,7 +48,7 @@ export function StructuredData() {
     operatingSystem: "Linux, macOS",
     url: SITE_ORIGIN,
     description:
-      "An agent operating system for the terminal: one Rust binary, one append-only event log as the source of truth, and a TUI as the only surface.",
+      "Archived Rust experiment for running agent terminals and tracking work in an append-only log.",
     codeRepository: repository,
     programmingLanguage: "Rust",
     license: "https://www.apache.org/licenses/LICENSE-2.0",
