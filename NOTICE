@@ -18,8 +18,8 @@ Third-party material:
 - The Unicode 17.0.0 grapheme break test file is from Unicode, Inc. Its
   original notice and terms link are preserved in the file. The license is
   at crates/gwk-text/fixtures/LICENSE-UNICODE.
-- Demo captions and terminal glyphs use DejaVu Sans Mono under the DejaVu
-  Fonts license. See docs/demo.md. The font file is not shipped.
+- Demo captions and terminal glyphs use JuliaMono Regular by cormullion under
+  the SIL Open Font License 1.1. See docs/demo.md.
 - The website uses JetBrains Mono by the JetBrains Mono Project Authors
   under the SIL Open Font License 1.1. See site/public/OFL-JetBrains-Mono.txt.
 

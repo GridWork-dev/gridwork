@@ -157,11 +157,11 @@ while read -r expected asset; do
   fi
   binary_exempt+=(":!$asset")
 done <<'REVIEWED_MEDIA'
-02dd9bb0619dece3933a71b71f82022129b1f011362ea4e40c872ab4ab349f93 docs/media/demo.gif
-705fff02e42b1d023a990e99d1bd02f01119e6f39a70893af05e0630eb5ddfe5 docs/media/attention.png
-b66b301179b5e44f95bf20e43e5eb572bac52063217dae60bfa5556e8aec01a9 docs/media/work.png
-b661d399cc5d9cc34c35f4e4300d98390f927f3379572db5b513863f47165904 docs/media/events.png
-f66ca0cc8f512ab421cd6d323e21a99eaefd2e1c11ca68d82ab0d2842de79cd2 site/og.png
+da63ed0d2fead83f14e31291c6a618c67b75004d01a2b16398d7c1d15de38722 docs/media/demo.gif
+834541e6d4e8f16d7151a8e0ebf929951ee739092c60e341ec19b87485b12e17 docs/media/attention.png
+19e5f9f740e3dbcf852bc9417eb1e84db63341d94be662cdf966027cc882ccaa docs/media/work.png
+821b75f35f9b771673a65a8b513ecb63ae94e96c178181ddac25ec5f5e6b9d4c docs/media/events.png
+f107de9e6194ba59df2457551d24dcbe35677ae5af028626d829e433ec3d8390 site/og.png
 REVIEWED_MEDIA
 
 binaries=$( { git ls-files -z "${binary_exempt[@]}" | xargs -0 -r file -L --mime-encoding \
