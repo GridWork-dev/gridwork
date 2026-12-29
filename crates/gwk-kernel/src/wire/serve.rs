@@ -1630,7 +1630,6 @@ impl<'a> Subscriptions<'a> {
                 let delivered = Arc::new(std::sync::atomic::AtomicU64::new(
                     cursor.map_or(0, |seq| seq.value()),
                 ));
-                let active = Arc::new(std::sync::atomic::AtomicBool::new(true));
                 self.live.spawn(subscribe::run(
                     Arc::clone(&self.daemon.store),
                     request_id,
@@ -1639,7 +1638,6 @@ impl<'a> Subscriptions<'a> {
                     self.responses.clone(),
                     self.daemon.wake.subscribe(),
                     delivered,
-                    active,
                 ));
             }
             Some(Admitted::Pty {

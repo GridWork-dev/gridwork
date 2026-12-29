@@ -133,8 +133,8 @@ pub(crate) async fn run(
     responses: mpsc::Sender<ServerControl>,
     mut wake: watch::Receiver<u64>,
     delivered: Arc<AtomicU64>,
-    active: Arc<AtomicBool>,
 ) {
+    let active = Arc::new(AtomicBool::new(true));
     let ended = loop {
         let events = match log.read_from(cursor, SUBSCRIPTION_BATCH_ROWS).await {
             Ok(events) => events,
