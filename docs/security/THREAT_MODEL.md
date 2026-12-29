@@ -112,9 +112,12 @@ requirement is met rather than something implemented.
 
 An attacker (or bug) rewriting history, or feeding a poisoned projection.
 **Stance:** append-only is enforced at the contract level (triggers) and the
-storage level (privilege hardening in deployment); the append actor + fencing
-prevent write races; projections are rebuildable from the log, so a poisoned
-cache is recoverable by rebuild. **Explicit non-claim:** `gwk-cert` checks
+storage level (privilege hardening in deployment); the append actor, writer
+lock, and boot epoch prevent write races (with fence tokens on low-level
+`EventStore::append`); replayable projections are rebuildable from the log
+(`gwk.receipt` and `gwk.attention_item` are excluded because paged authority
+refusals and refused PTY commands write them without a log event), so a
+poisoned cache is recoverable by rebuild. **Explicit non-claim:** `gwk-cert` checks
 internal consistency of a stream — it cannot detect a coherent FORGERY from
 stream input alone. Tamper *evidence* is a storage/provenance property
 (append-only enforcement, host controls), not a stream-inspection property.
@@ -126,17 +129,21 @@ state, deletes refused, every transition a legal edge). Across all of them
 TRUNCATE is refused at the statement level and each guard is `ENABLE ALWAYS`, so
 a replica-mode session cannot switch them off.
 
-Fencing is enforced behaviour now, not just a column: once a token has been
-granted, presenting the current one is mandatory and omitting it is refused —
-dropping the token is not a way around the check. A single writer row locked
-`FOR UPDATE` to commit serializes every append ACROSS processes, so sequence
-order is commit order.
+Writer fencing is enforced on the low-level `EventStore::append` path: once a
+token has been granted, presenting the current one is mandatory and omitting it
+is refused — dropping the token is not a way around the check. The daemon
+command path enforces single-writer authority through `WriterLock` and the
+durable boot epoch instead, while `gwk.lease.fence_token` is never assigned or
+checked. A single writer row locked `FOR UPDATE` to commit serializes every
+append ACROSS processes, so sequence order is commit order.
 
-Projections exist, are written in the same transaction as their events, and are
-rebuildable — into a SCRATCH database, compared by hash, never swapped as a side
-effect, because replacing live state is an operator act with its own blast
-radius. The live tables refuse to be reset at all, which is what makes a
-projection row unforgeable by anything except a replay of the log. One
+Replayable projections exist, are written in the same transaction as their
+events, and are rebuildable — into a SCRATCH database, compared by hash, never
+swapped as a side effect, because replacing live state is an operator act with
+its own blast radius. (`gwk.receipt` and `gwk.attention_item` also record paged
+authority refusals and refused PTY commands without a log event, so they are
+excluded from replay and checkpoint digests.) The live tables refuse to be reset at all, which is what
+makes a projection row unforgeable by anything except a replay of the log. One
 consequence is deliberate and worth stating: a checkpoint cannot be restored, so
 recovery replays, and after a crash it answers "unverified" rather than implying
 a check it did not run. The `gwk-cert` non-claim still describes the shipped

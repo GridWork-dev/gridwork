@@ -30,11 +30,12 @@
 //!    its own; the attempt's `unknown` escape edge IS the observed-liveness
 //!    state a session's death shows up as.
 //!
-//! Step 2 runs ONLY after step 1 actually applied. If `ExpireLease` lost its
-//! CAS race — a heartbeat landed between this sweep's read and its write, or
-//! a concurrent tick already expired it — the lease is not this tick's to
-//! act on further: a renewed lease means the holder is alive, and marking
-//! its attempt `unknown` under it would be a false liveness report.
+//! Step 2 runs ONLY after step 1 actually applied. If `ExpireLease` did not
+//! apply — a concurrent tick already expired the lease, or a backward clock
+//! step made the lease appear live again so a renewal or release landed first
+//! — the lease is not this tick's to act on further. Once a lease is overdue
+//! under the database clock, `RenewLease` and `ReleaseLease` are refused unless
+//! the clock steps back.
 //!
 //! # Two triggers, not one
 //!
@@ -135,6 +136,23 @@ pub async fn run(store: Arc<PgEventStore>, interval: Duration) {
     }
 }
 
+/// Shared SQL predicate for whether a lease's deadline has been reached under
+/// PostgreSQL's live clock (`clock_timestamp()`). Equality (`<=`) counts as
+/// expired for both `ttl_sweep` and lease commands (`RenewLease`,
+/// `ReleaseLease`, `ExpireLease`); live means strictly before the deadline
+/// (`>` or `expires_at IS NULL`).
+macro_rules! lease_deadline_reached_sql {
+    ($col:literal) => {
+        concat!($col, " IS NOT NULL AND ", $col, " <= clock_timestamp()")
+    };
+}
+pub(crate) use lease_deadline_reached_sql;
+
+/// Exported copy of the unprefixed deadline-reached predicate for integration
+/// boundary checks.
+#[doc(hidden)]
+pub const LEASE_DEADLINE_REACHED_PREDICATE: &str = lease_deadline_reached_sql!("expires_at");
+
 /// One pass at the threshold production wires: [`STALE_AFTER`].
 ///
 /// Every tick [`run`] takes goes through here, so the shipped value is this
@@ -142,6 +160,45 @@ pub async fn run(store: Arc<PgEventStore>, interval: Duration) {
 pub async fn sweep_once(store: &PgEventStore) -> Result<SweepReport> {
     sweep_once_with(store, STALE_AFTER).await
 }
+
+/// Query selecting `held` leases whose deadline has been reached under the
+/// shared predicate.
+const EXPIRED_LEASES_QUERY: &str = concat!(
+    "SELECT l.id, l.version, e.project_id \
+     FROM gwk.lease l \
+     JOIN LATERAL ( \
+         SELECT project_id FROM gwk.event \
+         WHERE aggregate_type = 'lease' AND aggregate_id = l.id \
+         ORDER BY aggregate_version LIMIT 1 \
+     ) e ON true \
+     WHERE l.state = 'held' AND ",
+    lease_deadline_reached_sql!("l.expires_at"),
+);
+
+/// Query selecting stale attempts that have no live lease under the shared
+/// deadline predicate.
+const STALE_ATTEMPTS_QUERY: &str = concat!(
+    "SELECT a.id, a.version, e.project_id, \
+            extract(epoch FROM now() - a.updated_at)::float8 \
+     FROM gwk.attempt a \
+     JOIN LATERAL ( \
+         SELECT project_id FROM gwk.event \
+         WHERE aggregate_type = 'attempt' AND aggregate_id = a.id \
+         ORDER BY aggregate_version LIMIT 1 \
+     ) e ON true \
+     WHERE a.state = ANY($1) \
+       AND a.updated_at < now() - make_interval(secs => $2::float8) \
+       AND NOT EXISTS ( \
+           SELECT 1 FROM gwk.lease l \
+           WHERE l.id = a.worktree_lease_id AND l.state = 'held' \
+             AND l.expires_at IS NOT NULL \
+             AND NOT (",
+    lease_deadline_reached_sql!("l.expires_at"),
+    ") \
+       ) \
+     ORDER BY a.id \
+     LIMIT $3",
+);
 
 /// One pass: expire every lease whose TTL elapsed, and mark `unknown` every
 /// attempt it was backing that had not already reached a terminal or
@@ -164,19 +221,10 @@ pub async fn sweep_once_with(store: &PgEventStore, stale_after: Duration) -> Res
     // round trip per command.
     let issued_at = db_now(store).await?;
 
-    let expired: Vec<(String, i64, String)> = sqlx::query_as(
-        "SELECT l.id, l.version, e.project_id \
-         FROM gwk.lease l \
-         JOIN LATERAL ( \
-             SELECT project_id FROM gwk.event \
-             WHERE aggregate_type = 'lease' AND aggregate_id = l.id \
-             ORDER BY aggregate_version LIMIT 1 \
-         ) e ON true \
-         WHERE l.state = 'held' AND l.expires_at IS NOT NULL AND l.expires_at < now()",
-    )
-    .fetch_all(store.pool())
-    .await
-    .map_err(KernelError::Database)?;
+    let expired: Vec<(String, i64, String)> = sqlx::query_as(EXPIRED_LEASES_QUERY)
+        .fetch_all(store.pool())
+        .await
+        .map_err(KernelError::Database)?;
 
     for (lease_id, version, project_id) in expired {
         let version = version_of(version)?;
@@ -192,11 +240,11 @@ pub async fn sweep_once_with(store: &PgEventStore, stale_after: Duration) -> Res
         );
         let result = store.submit(&envelope).await;
         let KernelResult::CommandApplied { .. } = result else {
-            // Raced: renewed since the read above (the holder is alive) or
-            // already expired by another tick — benign. A refusal is not, and
-            // would repeat on every tick (see `not_buried`); the printed
-            // result is what tells the two apart. Either way this lease's
-            // attempts are not this pass's to touch.
+            // Already expired by a concurrent tick, or refused after a backward
+            // clock step (an overdue lease cannot be renewed unless the clock
+            // steps back). A persistent refusal repeats on every tick (see
+            // `not_buried`); the printed result tells the cases apart. Either
+            // way this lease's attempts are not this pass's to touch.
             let detail: String = format!("{result:?}").chars().take(300).collect();
             eprintln!(
                 "gwk-kernel: ttl_sweep did not expire lease {} (version {version}): {detail}",
@@ -311,31 +359,13 @@ async fn sweep_stale_attempts(
     issued_at: &Timestamp,
     report: &mut SweepReport,
 ) -> Result<()> {
-    let rows: Vec<(String, i64, String, f64)> = sqlx::query_as(
-        "SELECT a.id, a.version, e.project_id, \
-                extract(epoch FROM now() - a.updated_at)::float8 \
-         FROM gwk.attempt a \
-         JOIN LATERAL ( \
-             SELECT project_id FROM gwk.event \
-             WHERE aggregate_type = 'attempt' AND aggregate_id = a.id \
-             ORDER BY aggregate_version LIMIT 1 \
-         ) e ON true \
-         WHERE a.state = ANY($1) \
-           AND a.updated_at < now() - make_interval(secs => $2::float8) \
-           AND NOT EXISTS ( \
-               SELECT 1 FROM gwk.lease l \
-               WHERE l.id = a.worktree_lease_id AND l.state = 'held' \
-                 AND l.expires_at IS NOT NULL \
-           ) \
-         ORDER BY a.id \
-         LIMIT $3",
-    )
-    .bind(stale_state_names()?)
-    .bind(stale_after.as_secs_f64())
-    .bind(STALE_SWEEP_BATCH)
-    .fetch_all(store.pool())
-    .await
-    .map_err(KernelError::Database)?;
+    let rows: Vec<(String, i64, String, f64)> = sqlx::query_as(STALE_ATTEMPTS_QUERY)
+        .bind(stale_state_names()?)
+        .bind(stale_after.as_secs_f64())
+        .bind(STALE_SWEEP_BATCH)
+        .fetch_all(store.pool())
+        .await
+        .map_err(KernelError::Database)?;
 
     for (attempt_id, version, project_id, age_secs) in rows {
         let version = version_of(version)?;
@@ -414,13 +444,13 @@ fn version_of(raw: i64) -> Result<u32> {
     u32::try_from(raw).map_err(|_| KernelError::Schema(format!("version {raw} out of u32 range")))
 }
 
-/// The database's own clock — not the process's. `RenewLease`/`ExpireLease`
-/// compare `expires_at` against Postgres's `now()` too, and a sweep that
-/// stamped its commands from a clock that could disagree with that
+/// The database's own clock — not the process's. Lease commands and the sweep
+/// both evaluate `expires_at <= clock_timestamp()` on Postgres's clock, and a
+/// sweep that stamped its commands from a clock that could disagree with that
 /// comparison would be describing an instant nothing else in the contract
 /// uses.
 async fn db_now(store: &PgEventStore) -> Result<Timestamp> {
-    let text: String = sqlx::query_scalar("SELECT to_json(now()) #>> '{}'")
+    let text: String = sqlx::query_scalar("SELECT to_json(clock_timestamp()) #>> '{}'")
         .fetch_one(store.pool())
         .await
         .map_err(KernelError::Database)?;
@@ -527,6 +557,27 @@ mod tests {
              the production threshold is this file's, never a caller's. (This is \
              a source-text pin: a rename or reflow of the wiring line reds it \
              too — update the needle alongside, don't hunt a threshold bug.)"
+        );
+    }
+
+    #[test]
+    fn lease_deadline_predicate_treats_equality_as_expired() {
+        assert_eq!(
+            LEASE_DEADLINE_REACHED_PREDICATE,
+            "expires_at IS NOT NULL AND expires_at <= clock_timestamp()"
+        );
+    }
+
+    #[test]
+    fn both_sweep_queries_use_the_shared_deadline_predicate() {
+        let shared = lease_deadline_reached_sql!("l.expires_at");
+        assert!(
+            EXPIRED_LEASES_QUERY.contains(shared),
+            "expired-leases query must use the shared deadline predicate"
+        );
+        assert!(
+            STALE_ATTEMPTS_QUERY.contains(&format!("NOT ({shared})")),
+            "stale-attempts query must negate the shared deadline predicate"
         );
     }
 }

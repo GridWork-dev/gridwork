@@ -2334,14 +2334,16 @@ where
         {
             continue;
         }
-        let bounded_write = outgoing.active.is_some()
-            || matches!(
-                outgoing.control,
-                ServerControl::PtyInput { .. }
-                    | ServerControl::PtyResize { .. }
-                    | ServerControl::PtyStop { .. }
-                    | ServerControl::PtyStart { .. }
-            );
+        let bounded_write = matches!(
+            outgoing.control,
+            ServerControl::PtyRawSnapshot { .. }
+                | ServerControl::PtyRawChunk { .. }
+                | ServerControl::PtyRawResized { .. }
+                | ServerControl::PtyInput { .. }
+                | ServerControl::PtyResize { .. }
+                | ServerControl::PtyStop { .. }
+                | ServerControl::PtyStart { .. }
+        );
         let written = if bounded_write {
             match tokio::time::timeout(
                 std::time::Duration::from_secs(gwk_domain::protocol::SLOW_CONSUMER_TIMEOUT_SECS),

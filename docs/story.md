@@ -2,7 +2,7 @@
 
 GridWork is a terminal program for running and tracking coding agents from one append-only event log.
 
-**Archived experiment. No longer developed.** Built July to September 2026, with security updates until November.
+**Archived experiment. No longer developed.** Built July to September 2026, with security updates until December.
 
 ## Four decisions and what they changed
 

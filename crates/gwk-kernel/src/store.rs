@@ -137,9 +137,8 @@ impl PgEventStore {
     /// rebuild-into-scratch comparison is meant to run against a live system,
     /// not to take it down.
     ///
-    /// Epoch 0 is never a live epoch, so the fence every mutating transaction
-    /// already compares refuses this store's appends by construction. A reader
-    /// cannot write even by mistake, and the guarantee costs no new check.
+    /// `lock_writer` refuses epoch 0, so a reader cannot write or rotate fence
+    /// tokens even before the first writer starts.
     pub fn open_reader(pool: PgPool) -> Self {
         Self {
             pool,
@@ -302,6 +301,15 @@ impl PgEventStore {
         &self,
         tx: &mut PgConnection,
     ) -> Result<WriterState, AppendError> {
+        if self.boot_epoch <= 0 {
+            // `PgEventStore::open_reader` carries epoch 0, which matches the
+            // initialized `gwk_internal.writer.epoch` before any writer boots.
+            // Refuse before locking or mutating anything.
+            return Err(AppendError::Storage(
+                "read-only store holds no writer epoch (0) and cannot write".to_owned(),
+            ));
+        }
+
         let writer = sqlx::query(
             "SELECT epoch, fence_token::text AS fence_text, next_seq::text AS next_seq_text, \
                     checkpoint_seq::text AS checkpoint_seq_text, \
@@ -884,15 +892,28 @@ impl EventStore for PgEventStore {
     }
 
     async fn grant_fence(&self) -> Result<FenceToken, StorageError> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|e| storage("begin grant_fence", e))?;
+        // Lock the writer row and prove this process still holds the live boot
+        // epoch before rotating the fence: neither a read-only store (epoch 0)
+        // nor a superseded writer may invalidate its successor's fence token.
+        self.lock_writer(&mut tx)
+            .await
+            .map_err(|e| StorageError(e.to_string()))?;
         let text: String = sqlx::query_scalar(
             "UPDATE gwk_internal.writer \
              SET fence_token = coalesce(fence_token, 0) + 1 \
              WHERE id = 1 RETURNING fence_token::text",
         )
-        .fetch_optional(&self.pool)
+        .fetch_one(&mut *tx)
         .await
-        .map_err(|e| storage("grant_fence", e))?
-        .ok_or_else(|| StorageError("gwk_internal.writer has no singleton row".to_owned()))?;
+        .map_err(|e| storage("grant_fence", e))?;
+        tx.commit()
+            .await
+            .map_err(|e| storage("commit grant_fence", e))?;
         from_numeric_text(&text)
             .map(FenceToken::new)
             .map_err(|e| storage("grant_fence", e))

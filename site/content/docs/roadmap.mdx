@@ -3,7 +3,7 @@ title: Archived roadmap
 description: Six planned stages and which pieces were built.
 ---
 
-{/* curated-from: ROADMAP.md sha256=c54050014f30a75cab1ffef5c2612334dd6df82355ed44b237e4b8fa8e542278 */}
+{/* curated-from: ROADMAP.md sha256=2c3df103408a99956d79e41bee818bde7fee71557ec78563091ddf5a731d27a9 */}
 
 Archived experiment. No longer developed. The work reached stage 5, with integration gaps in stages 3 and 4. Stage 5 began, and separately built context components never became the integrated stage 6.
 
@@ -30,10 +30,15 @@ The shared language everything else speaks. Seven crates were published at 0.0.3
 
 - A daemon owning an append-only event store — the sole writer. One writer row, locked
   for the length of each append, so sequence order *is* commit order across processes;
-  a fence token deposes a previous writer and omitting it is refused, not skipped
-- Projections written in the same transaction as their events, so a committed log and
-  its projections cannot disagree. Rebuildable — into a scratch database, compared by
-  hash, never swapped as a side effect
+  the daemon enforces single-writer authority via `WriterLock` and the durable boot
+  epoch, while low-level `EventStore::append` calls require the current fence token
+  once one is granted (omitting it is refused, not skipped)
+- Replayable projections written in the same transaction as their events, so a
+  committed log and its projections cannot disagree. Rebuildable — into a scratch
+  database, compared by hash, never swapped as a side effect (`gwk.receipt` and
+  `gwk.attention_item` also record paged authority refusals and refused PTY
+  commands without a log event and are excluded from replay and checkpoint
+  digests)
 - Content-addressed blobs: a chunked AEAD container sealed against truncation, envelope
   encryption, and pin / unpin / sweep / crypto-shred retention
 - The attention queue: one prioritized feed of everything that needs a human

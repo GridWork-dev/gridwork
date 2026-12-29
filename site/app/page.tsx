@@ -359,7 +359,7 @@ export default function HomePage() {
           <div className="landing-section-heading">
             <h2 id="provenance-title">How it was built</h2>
             <p>
-              Built July to September 2026, with security updates until November. AI agents wrote
+              Built July to September 2026, with security updates until December. AI agents wrote
               most of the code.
             </p>
           </div>

@@ -2,7 +2,7 @@
 
 One terminal for several coding agents: their screens side by side, their work in one append-only log.
 
-**Archived experiment. No longer developed.** Built July to September 2026, with security updates until November. AI agents wrote most of the code.
+**Archived experiment. No longer developed.** Built July to September 2026, with security updates until December. AI agents wrote most of the code.
 
 The hard part was the log. Two writers can take their numbers in one order and commit in the other. A reader paging by number can then miss an event. GridWork hands out the number under a row lock held until commit. [Read the story](docs/story.md)
 
@@ -26,6 +26,34 @@ Workspace tabs, splits and hosted panes are wired. The recording format,
 decoder and replay panel were never connected. The end-to-end agent control,
 context runtime and bundled setup were unfinished.
 [Integration status](docs/integration-status.md) · [Six-stage roadmap](ROADMAP.md)
+
+## Known limits
+
+- **Leases are advisory.** `AcquireLease` does not reject overlapping exclusive
+  leases across different lease IDs, never assigns `gwk.lease.fence_token`, and
+  does not block a deposed holder from submitting worktree or attempt commands.
+  `RenewLease`, `ReleaseLease`, and `ExpireLease` check `expected_version`
+  first (`stale_version` on mismatch), refuse mutations once a lease has left
+  `held` (`validation`), and compare `expires_at <= clock_timestamp()` under
+  the writer lock — matching `ttl_sweep` — so an elapsed lease cannot be
+  renewed or released before the sweep runs, and a live or TTL-less lease
+  cannot be expired early.
+- **Wall-clock TTLs and caller-stamped grants.** Lease deadline checks,
+  `ttl_sweep`, stale-attempt burial, and PTY delivery leases compare against
+  PostgreSQL's wall clock, so clock jumps can prematurely expire live work or
+  delay expiry. Non-PTY authority grants (`issue_command` and `config_change`
+  evidence) compare expiry against the caller-supplied `issued_at` timestamp
+  rather than the database clock.
+- **Writer fencing scope.** `EventStore::grant_fence` fences callers of the
+  low-level `EventStore::append` trait; the daemon command path relies on
+  `WriterLock` and the durable boot epoch instead.
+- **Rows outside log replay.** Paged authority refusals and refused PTY
+  commands write `gwk.receipt` (and for pages, `gwk.attention_item`) rows
+  without an event in `gwk.event`, so those two tables cannot be rebuilt from
+  the log and are excluded from checkpoint digests.
+- **PostgreSQL integration tests.** To run the server-backed suite locally,
+  follow [crates/gwk-kernel/tests/README.md](crates/gwk-kernel/tests/README.md)
+  and skip `the_phase_performance_envelope_holds` in debug builds.
 
 ## Try the stream checker
 
