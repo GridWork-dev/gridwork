@@ -1246,3 +1246,119 @@ async fn an_engine_session_opens_and_closes_without_a_version_of_its_own() {
 
     drop_database(&maintenance, &name).await;
 }
+
+#[tokio::test]
+#[ignore = "needs a PostgreSQL; see tests/common/mod.rs"]
+async fn an_expired_or_released_lease_cannot_be_renewed_or_re_transitioned() {
+    let maintenance = maintenance_pool().await;
+    let (name, store) = fresh_store(&maintenance, "lease_state_guard", 64).await;
+
+    let acquire = |id: &str| KernelCommand::AcquireLease {
+        lease_id: LeaseId::new(id),
+        mode: LeaseMode::Exclusive,
+        holder: Some("worker-a".into()),
+        scope: Some("worktree".into()),
+        repo: Some("gridwork".into()),
+        path: Some("/w/one".into()),
+        branch: Some("main".into()),
+        base_sha: None,
+        expires_at: Some(Timestamp::new("2026-07-28T01:00:00Z")),
+    };
+
+    // Expired lease: must refuse renew, release, and second expire.
+    apply(&store, "acq-exp", acquire("l-exp")).await;
+    apply(
+        &store,
+        "exp-1",
+        KernelCommand::ExpireLease {
+            lease_id: LeaseId::new("l-exp"),
+            expected_version: 1,
+        },
+    )
+    .await;
+
+    let (code, _) = refuse(
+        &store,
+        "renew-expired",
+        KernelCommand::RenewLease {
+            lease_id: LeaseId::new("l-exp"),
+            expected_version: 2,
+            expires_at: Some(Timestamp::new("2099-01-01T00:00:00Z")),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    let (code, _) = refuse(
+        &store,
+        "release-expired",
+        KernelCommand::ReleaseLease {
+            lease_id: LeaseId::new("l-exp"),
+            expected_version: 2,
+            disposition: Some("clean".into()),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    let (code, _) = refuse(
+        &store,
+        "expire-expired",
+        KernelCommand::ExpireLease {
+            lease_id: LeaseId::new("l-exp"),
+            expected_version: 2,
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    // Released lease: must refuse renew, expire, and second release.
+    apply(&store, "acq-rel", acquire("l-rel")).await;
+    apply(
+        &store,
+        "rel-1",
+        KernelCommand::ReleaseLease {
+            lease_id: LeaseId::new("l-rel"),
+            expected_version: 1,
+            disposition: Some("clean".into()),
+        },
+    )
+    .await;
+
+    let (code, _) = refuse(
+        &store,
+        "renew-released",
+        KernelCommand::RenewLease {
+            lease_id: LeaseId::new("l-rel"),
+            expected_version: 2,
+            expires_at: Some(Timestamp::new("2099-01-01T00:00:00Z")),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    let (code, _) = refuse(
+        &store,
+        "expire-released",
+        KernelCommand::ExpireLease {
+            lease_id: LeaseId::new("l-rel"),
+            expected_version: 2,
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    let (code, _) = refuse(
+        &store,
+        "release-released",
+        KernelCommand::ReleaseLease {
+            lease_id: LeaseId::new("l-rel"),
+            expected_version: 2,
+            disposition: Some("clean".into()),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    drop_database(&maintenance, &name).await;
+}

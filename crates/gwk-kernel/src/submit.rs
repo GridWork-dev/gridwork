@@ -63,7 +63,7 @@ use crate::store::{MAX_INFLIGHT_APPENDS, PgEventStore, current_aggregate_version
 const TASK_CURSOR: &str = "SELECT state, version FROM gwk.task WHERE id = $1";
 const ATTEMPT_CURSOR: &str = "SELECT state, version FROM gwk.attempt WHERE id = $1";
 const ATTEMPT_VERSION: &str = "SELECT version FROM gwk.attempt WHERE id = $1";
-const LEASE_VERSION: &str = "SELECT version FROM gwk.lease WHERE id = $1";
+const LEASE_CURSOR: &str = "SELECT state, version FROM gwk.lease WHERE id = $1";
 const DISPATCH_NODE_VERSION: &str = "SELECT version FROM gwk.dispatch_node WHERE id = $1";
 const WORKSPACE_NODE_VERSION: &str = "SELECT version FROM gwk.workspace_node WHERE id = $1";
 const WORKSPACE_NODE_KIND: &str = "SELECT kind FROM gwk.workspace_node WHERE id = $1";
@@ -2038,22 +2038,44 @@ async fn decide(
             .await?
         }
         C::RenewLease {
-            expected_version, ..
+            lease_id,
+            expected_version,
+            ..
         }
         | C::ReleaseLease {
-            expected_version, ..
+            lease_id,
+            expected_version,
+            ..
         }
         | C::ExpireLease {
-            expected_version, ..
+            lease_id,
+            expected_version,
         } => {
-            decide_cas(
-                conn,
-                LEASE_VERSION,
-                &route.aggregate_id,
-                "lease",
-                *expected_version,
-            )
-            .await?
+            let row = sqlx::query(LEASE_CURSOR)
+                .bind(lease_id.as_str())
+                .fetch_optional(&mut *conn)
+                .await
+                .map_err(|e| Refusal::storage(format!("read lease {lease_id}: {e}")))?
+                .ok_or_else(|| Refusal::not_found(format!("no lease {lease_id}")))?;
+            let state: String = row
+                .try_get("state")
+                .map_err(|e| Refusal::storage(format!("column state: {e}")))?;
+            if state != "held" {
+                return Err(Refusal::validation(format!(
+                    "lease {lease_id} is {state} and cannot be modified"
+                )));
+            }
+            let actual = row_version(&row)?;
+            if actual != *expected_version {
+                return Err(Refusal::new(
+                    KernelErrorCode::StaleVersion,
+                    format!("version conflict: actual {actual}, expected {expected_version}"),
+                )
+                .with_detail(
+                    serde_json::json!({ "actual": actual, "expected": expected_version }),
+                ));
+            }
+            actual
         }
         C::TransitionDispatchNode {
             expected_version, ..
