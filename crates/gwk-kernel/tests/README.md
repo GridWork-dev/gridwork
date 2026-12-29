@@ -10,7 +10,14 @@ From the repository root:
 ```sh
 docker compose -f crates/gwk-kernel/tests/docker-compose.yml up -d --wait
 GWK_TEST_ADMIN_DATABASE_URL=postgres://postgres@localhost:55432/postgres \
-  cargo test -p gwk-kernel -- --ignored
+  cargo test -p gwk-kernel --locked -- --ignored --skip the_phase_performance_envelope_holds
+```
+
+The performance envelope (`tests/perf.rs`) refuses debug builds and runs in release mode:
+
+```sh
+GWK_TEST_ADMIN_DATABASE_URL=postgres://postgres@localhost:55432/postgres \
+  cargo test --release -p gwk-kernel --test perf --locked -- --ignored --nocapture
 ```
 
 To run one suite, add `--test admin_init` before `-- --ignored`.
