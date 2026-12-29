@@ -30,11 +30,12 @@
 //!    its own; the attempt's `unknown` escape edge IS the observed-liveness
 //!    state a session's death shows up as.
 //!
-//! Step 2 runs ONLY after step 1 actually applied. If `ExpireLease` lost its
-//! CAS race — a heartbeat landed between this sweep's read and its write, or
-//! a concurrent tick already expired it — the lease is not this tick's to
-//! act on further: a renewed lease means the holder is alive, and marking
-//! its attempt `unknown` under it would be a false liveness report.
+//! Step 2 runs ONLY after step 1 actually applied. If `ExpireLease` did not
+//! apply — a concurrent tick already expired the lease, or a backward clock
+//! step made the lease appear live again so a renewal or release landed first
+//! — the lease is not this tick's to act on further. Once a lease is overdue
+//! under the database clock, `RenewLease` and `ReleaseLease` are refused unless
+//! the clock steps back.
 //!
 //! # Two triggers, not one
 //!
@@ -135,8 +136,6 @@ pub async fn run(store: Arc<PgEventStore>, interval: Duration) {
     }
 }
 
-/// One pass at the threshold production wires: [`STALE_AFTER`].
-///
 /// Shared SQL predicate for whether a lease's deadline has been reached under
 /// PostgreSQL's live clock (`clock_timestamp()`). Equality (`<=`) counts as
 /// expired for both `ttl_sweep` and lease commands (`RenewLease`,
@@ -154,6 +153,8 @@ pub(crate) use lease_deadline_reached_sql;
 #[doc(hidden)]
 pub const LEASE_DEADLINE_REACHED_PREDICATE: &str = lease_deadline_reached_sql!("expires_at");
 
+/// One pass at the threshold production wires: [`STALE_AFTER`].
+///
 /// Every tick [`run`] takes goes through here, so the shipped value is this
 /// function's, never a caller's.
 pub async fn sweep_once(store: &PgEventStore) -> Result<SweepReport> {
@@ -239,11 +240,11 @@ pub async fn sweep_once_with(store: &PgEventStore, stale_after: Duration) -> Res
         );
         let result = store.submit(&envelope).await;
         let KernelResult::CommandApplied { .. } = result else {
-            // Raced: renewed since the read above (the holder is alive) or
-            // already expired by another tick — benign. A refusal is not, and
-            // would repeat on every tick (see `not_buried`); the printed
-            // result is what tells the two apart. Either way this lease's
-            // attempts are not this pass's to touch.
+            // Already expired by a concurrent tick, or refused after a backward
+            // clock step (an overdue lease cannot be renewed unless the clock
+            // steps back). A persistent refusal repeats on every tick (see
+            // `not_buried`); the printed result tells the cases apart. Either
+            // way this lease's attempts are not this pass's to touch.
             let detail: String = format!("{result:?}").chars().take(300).collect();
             eprintln!(
                 "gwk-kernel: ttl_sweep did not expire lease {} (version {version}): {detail}",

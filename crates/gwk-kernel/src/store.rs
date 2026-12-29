@@ -137,9 +137,8 @@ impl PgEventStore {
     /// rebuild-into-scratch comparison is meant to run against a live system,
     /// not to take it down.
     ///
-    /// Epoch 0 is never a live epoch, so the fence every mutating transaction
-    /// already compares refuses this store's appends by construction. A reader
-    /// cannot write even by mistake, and the guarantee costs no new check.
+    /// `lock_writer` refuses epoch 0, so a reader cannot write or rotate fence
+    /// tokens even before the first writer starts.
     pub fn open_reader(pool: PgPool) -> Self {
         Self {
             pool,
