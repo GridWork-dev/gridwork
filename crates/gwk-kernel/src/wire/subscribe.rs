@@ -48,7 +48,7 @@
 //! event, which at-least-once allows, where leading loses one.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::Duration;
 
 use gwk_domain::ids::{RequestId, Seq};
@@ -133,6 +133,7 @@ pub(crate) async fn run(
     responses: mpsc::Sender<ServerControl>,
     mut wake: watch::Receiver<u64>,
     delivered: Arc<AtomicU64>,
+    active: Arc<AtomicBool>,
 ) {
     let ended = loop {
         let events = match log.read_from(cursor, SUBSCRIPTION_BATCH_ROWS).await {
@@ -178,7 +179,7 @@ pub(crate) async fn run(
             },
             raw: None,
             delivered: Some((Arc::clone(&delivered), last.value())),
-            active: None,
+            active: Some(Arc::clone(&active)),
         };
         match tokio::time::timeout(
             Duration::from_secs(SLOW_CONSUMER_TIMEOUT_SECS),
@@ -195,6 +196,11 @@ pub(crate) async fn run(
             Err(_) => break Ended::SlowConsumer,
         }
     };
+
+    // Invalidate every batch still sitting in `batches` BEFORE queueing
+    // `StreamClosed` on `responses`, so the writer skips them instead of
+    // draining stale frames for this closed subscription after the close.
+    active.store(false, Ordering::Release);
 
     let code = match ended {
         // Nobody is left to tell, and the connection's own teardown is already

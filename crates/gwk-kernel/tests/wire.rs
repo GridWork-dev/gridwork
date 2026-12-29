@@ -842,6 +842,28 @@ async fn a_consumer_that_stops_reading_is_cut_off_at_the_last_batch_it_actually_
         "the kernel reported its own read position, not what it delivered"
     );
 
+    // After StreamClosed, no already-queued EventBatch for the closed
+    // subscription may still be drained onto the connection before or beside
+    // later requests.
+    match tokio::time::timeout(std::time::Duration::from_millis(500), client.recv()).await {
+        Err(_) => {}
+        Ok(Some(ServerControl::EventBatch {
+            request_id, cursor, ..
+        })) => {
+            panic!(
+                "stale EventBatch for closed stream {request_id} (cursor {cursor}) arrived after StreamClosed"
+            );
+        }
+        Ok(other) => panic!("unexpected frame after StreamClosed: {other:?}"),
+    }
+    assert_eq!(
+        client.ask("r-after", r#"{"type":"health"}"#).await,
+        KernelResult::Health {
+            ready: true,
+            sealed: false
+        }
+    );
+
     drop(client);
     serving.await.expect("join");
     let _ = std::fs::remove_dir_all(&dir);
