@@ -578,3 +578,145 @@ async fn a_saturated_writer_refuses_instead_of_queueing() {
 
     drop_database(&maintenance, &name).await;
 }
+
+#[tokio::test]
+#[ignore = "needs a PostgreSQL; see the module docs"]
+async fn a_reader_or_superseded_epoch_cannot_grant_a_fence() {
+    let maintenance = maintenance_pool().await;
+    let (name, first) = raw_store(&maintenance, "fence_epoch", 64).await;
+
+    let second_pool = connect_pool(&secret(&name), 4).await.expect("connect");
+    let second = PgEventStore::open(second_pool).await.expect("second boot");
+    assert!(second.boot_epoch() > first.boot_epoch());
+
+    let reader_pool = connect_pool(&secret(&name), 4).await.expect("connect");
+    let reader = PgEventStore::open_reader(reader_pool);
+
+    let live_fence = second
+        .grant_fence()
+        .await
+        .expect("the active writer can grant a fence");
+
+    let reader_err = reader
+        .grant_fence()
+        .await
+        .expect_err("a read-only store must not rotate the writer fence");
+    assert!(
+        reader_err.0.contains("superseded") || reader_err.0.contains("epoch"),
+        "{reader_err}"
+    );
+
+    let deposed_err = first
+        .grant_fence()
+        .await
+        .expect_err("a superseded writer must not rotate the writer fence");
+    assert!(
+        deposed_err.0.contains("superseded") || deposed_err.0.contains("epoch"),
+        "{deposed_err}"
+    );
+
+    // The active writer's token is still valid and was never invalidated behind its back.
+    second
+        .append(
+            0,
+            Some(live_fence),
+            vec![conformance::fixture_event("agg", 1)],
+        )
+        .await
+        .expect("the active writer's fence must still be accepted");
+
+    drop_database(&maintenance, &name).await;
+}
+
+#[tokio::test]
+#[ignore = "needs a PostgreSQL; see the module docs"]
+async fn a_paging_reader_never_misses_or_duplicates_an_event_when_writers_race() {
+    let maintenance = maintenance_pool().await;
+    let (name, store) = raw_store(&maintenance, "commit_order_reader", 16).await;
+    let store = std::sync::Arc::new(store);
+
+    let seed = store
+        .append(0, None, vec![conformance::fixture_event("agg-0", 1)])
+        .await
+        .expect("seed append");
+    let mut cursor = Some(seed[0].global_sequence);
+
+    // Writer A takes the writer row lock, allocates seq N, inserts its event,
+    // and pauses BEFORE committing. Writer B tries to append concurrently.
+    let writer_a_pool = connect_pool(&secret(&name), 1).await.expect("connect");
+    let mut writer_a = writer_a_pool.begin().await.expect("begin");
+    let seq_a: u64 = sqlx::query_scalar::<_, String>(
+        "SELECT next_seq::text FROM gwk_internal.writer WHERE id = 1 FOR UPDATE",
+    )
+    .fetch_one(&mut *writer_a)
+    .await
+    .expect("lock writer row")
+    .parse()
+    .expect("seq_a");
+    sqlx::query(
+        "INSERT INTO gwk.event (seq, event_id, project_id, aggregate_type, aggregate_id, \
+            aggregate_version, event_type, schema_version, occurred_at, appended_at, \
+            actor, origin, payload) \
+         VALUES ($1::numeric, 'evt-writer-a', 'conformance', 'task', 'agg-a', 1, 'tick', 1, \
+            now(), now(), '{\"kind\":\"conformance\"}'::jsonb, \
+            '{\"system\":\"gwk-cert\"}'::jsonb, '{}'::jsonb)",
+    )
+    .bind(seq_a.to_string())
+    .execute(&mut *writer_a)
+    .await
+    .expect("writer A inserts");
+    sqlx::query("UPDATE gwk_internal.writer SET next_seq = $1::numeric WHERE id = 1")
+        .bind((seq_a + 1).to_string())
+        .execute(&mut *writer_a)
+        .await
+        .expect("writer A advances next_seq");
+
+    let writer_b = tokio::spawn({
+        let store = std::sync::Arc::clone(&store);
+        async move {
+            store
+                .append(0, None, vec![conformance::fixture_event("agg-b", 1)])
+                .await
+                .expect("writer B appends after writer A commits")
+        }
+    });
+
+    // While Writer A holds the lock uncommitted, Writer B cannot commit ahead
+    // of it, and a paging reader sees neither N nor N+1.
+    tokio::time::sleep(Duration::from_millis(250)).await;
+    assert!(
+        !writer_b.is_finished(),
+        "writer B committed ahead of writer A while writer A held the writer row lock"
+    );
+    let mid_read = store.read_from(cursor, 10).await.expect("mid read");
+    assert!(
+        mid_read.is_empty(),
+        "reader saw uncommitted or out-of-order events: {mid_read:?}"
+    );
+
+    writer_a.commit().await.expect("writer A commits");
+    let b_events = writer_b.await.expect("join writer B");
+    assert_eq!(b_events[0].global_sequence.value(), seq_a + 1);
+
+    // Page one event at a time from the cursor held before the race: both
+    // events arrive in strict commit order with zero misses and zero repeats.
+    let mut seen = Vec::new();
+    loop {
+        let page = store.read_from(cursor, 1).await.expect("page read");
+        if page.is_empty() {
+            break;
+        }
+        assert_eq!(page.len(), 1);
+        seen.push((
+            page[0].global_sequence.value(),
+            page[0].aggregate_id.as_str().to_owned(),
+        ));
+        cursor = Some(page[0].global_sequence);
+    }
+    assert_eq!(
+        seen,
+        vec![(seq_a, "agg-a".to_owned()), (seq_a + 1, "agg-b".to_owned())]
+    );
+
+    drop_database(&maintenance, &name).await;
+}

@@ -884,15 +884,28 @@ impl EventStore for PgEventStore {
     }
 
     async fn grant_fence(&self) -> Result<FenceToken, StorageError> {
+        let mut tx = self
+            .pool
+            .begin()
+            .await
+            .map_err(|e| storage("begin grant_fence", e))?;
+        // Lock the writer row and prove this process still holds the live boot
+        // epoch before rotating the fence: neither a read-only store (epoch 0)
+        // nor a superseded writer may invalidate its successor's fence token.
+        self.lock_writer(&mut tx)
+            .await
+            .map_err(|e| StorageError(e.to_string()))?;
         let text: String = sqlx::query_scalar(
             "UPDATE gwk_internal.writer \
              SET fence_token = coalesce(fence_token, 0) + 1 \
              WHERE id = 1 RETURNING fence_token::text",
         )
-        .fetch_optional(&self.pool)
+        .fetch_one(&mut *tx)
         .await
-        .map_err(|e| storage("grant_fence", e))?
-        .ok_or_else(|| StorageError("gwk_internal.writer has no singleton row".to_owned()))?;
+        .map_err(|e| storage("grant_fence", e))?;
+        tx.commit()
+            .await
+            .map_err(|e| storage("commit grant_fence", e))?;
         from_numeric_text(&text)
             .map(FenceToken::new)
             .map_err(|e| storage("grant_fence", e))
