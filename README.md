@@ -2,7 +2,7 @@
 
 One terminal for several coding agents: their screens side by side, their work in one append-only log.
 
-**Archived experiment. No longer developed.** Built July to September 2026, with security updates until November. AI agents wrote most of the code.
+**Archived experiment. No longer developed.** Built July to September 2026, with security updates until December. AI agents wrote most of the code.
 
 The hard part was the log. Two writers can take their numbers in one order and commit in the other. A reader paging by number can then miss an event. GridWork hands out the number under a row lock held until commit. [Read the story](docs/story.md)
 

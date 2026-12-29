@@ -3,7 +3,7 @@
   "pages": [
     {
       "destination": "content/docs/index.mdx",
-      "sha256": "3fe22faf885dfb701878d826f45eac7938b67f53535b8b6cf1f6cc2dfe3bd9ab",
+      "sha256": "a37e36393d577d8ba316a8e840305ae982ba39584c447e414171c8d773416c8a",
       "sources": [
         {
           "path": "README.md"
@@ -12,7 +12,7 @@
     },
     {
       "destination": "content/docs/quickstart.mdx",
-      "sha256": "859c499ef7a1fea31abfa28ba24ae218811597dba64da4070be3f45aba085b94",
+      "sha256": "4cb488c3ba65aa2ea526a2b4721898005a205b953acab248b05370b752554dfc",
       "sources": [
         {
           "path": "README.md"
