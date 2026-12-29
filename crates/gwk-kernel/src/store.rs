@@ -302,6 +302,15 @@ impl PgEventStore {
         &self,
         tx: &mut PgConnection,
     ) -> Result<WriterState, AppendError> {
+        if self.boot_epoch <= 0 {
+            // `PgEventStore::open_reader` carries epoch 0, which matches the
+            // initialized `gwk_internal.writer.epoch` before any writer boots.
+            // Refuse before locking or mutating anything.
+            return Err(AppendError::Storage(
+                "read-only store holds no writer epoch (0) and cannot write".to_owned(),
+            ));
+        }
+
         let writer = sqlx::query(
             "SELECT epoch, fence_token::text AS fence_text, next_seq::text AS next_seq_text, \
                     checkpoint_seq::text AS checkpoint_seq_text, \

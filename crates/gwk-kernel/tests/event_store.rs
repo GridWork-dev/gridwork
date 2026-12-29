@@ -720,3 +720,65 @@ async fn a_paging_reader_never_misses_or_duplicates_an_event_when_writers_race()
 
     drop_database(&maintenance, &name).await;
 }
+
+#[tokio::test]
+#[ignore = "needs a PostgreSQL; see the module docs"]
+async fn a_reader_before_first_writer_start_gets_no_fence_and_writes_nothing() {
+    let maintenance = maintenance_pool().await;
+    let name = format!("gwk_epoch_zero_{}", std::process::id());
+    drop_database(&maintenance, &name).await;
+    sqlx::raw_sql(sqlx::AssertSqlSafe(format!("CREATE DATABASE {name}")))
+        .execute(&maintenance)
+        .await
+        .expect("create database");
+
+    let pool = connect_pool(&secret(&name), 4).await.expect("connect");
+    let config = gwk_kernel::config::AdminConfig::from_lookup(|key| match key {
+        gwk_kernel::config::ADMIN_DATABASE_URL_ENV => Some(url_for(&name)),
+        gwk_kernel::config::RUNTIME_ROLE_ENV => Some(common::RUNTIME_ROLE.to_owned()),
+        _ => None,
+    })
+    .expect("admin config");
+    gwk_kernel::admin::init(&pool, &config)
+        .await
+        .expect("admin init");
+
+    // Before any writer opens, gwk_internal.writer.epoch is 0 — the same value
+    // PgEventStore::open_reader carries. A read-only handle even on a
+    // write-capable connection must neither rotate fence_token nor append.
+    let reader = PgEventStore::open_reader(pool.clone());
+    assert_eq!(reader.boot_epoch(), 0);
+
+    let fence_err = reader
+        .grant_fence()
+        .await
+        .expect_err("reader before first writer start must not grant a fence");
+    assert!(fence_err.0.contains("epoch"), "{fence_err}");
+
+    let append_err = reader
+        .append(0, None, vec![conformance::fixture_event("epoch-zero", 1)])
+        .await
+        .expect_err("reader before first writer start must not append");
+    assert!(
+        matches!(append_err, AppendError::Storage(_)),
+        "{append_err:?}"
+    );
+
+    let (epoch, fence, next_seq): (i64, Option<String>, String) = sqlx::query_as(
+        "SELECT epoch, fence_token::text, next_seq::text FROM gwk_internal.writer WHERE id = 1",
+    )
+    .fetch_one(&pool)
+    .await
+    .expect("writer row");
+    let event_count: i64 = sqlx::query_scalar("SELECT count(*) FROM gwk.event")
+        .fetch_one(&pool)
+        .await
+        .expect("event count");
+
+    assert_eq!(epoch, 0);
+    assert_eq!(fence, None);
+    assert_eq!(next_seq, "1");
+    assert_eq!(event_count, 0);
+
+    drop_database(&maintenance, &name).await;
+}
