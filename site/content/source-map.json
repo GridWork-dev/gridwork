@@ -3,7 +3,7 @@
   "pages": [
     {
       "destination": "content/docs/index.mdx",
-      "sha256": "fa460c05177c2a55b415839251c2e63c56f3a60d686707306243549672fea78f",
+      "sha256": "a25ab20cd9a28efac3298e0aaff57ef73ab4166c0c1a4f621590bdfac2ec50f4",
       "sources": [
         {
           "path": "README.md"
@@ -12,7 +12,7 @@
     },
     {
       "destination": "content/docs/quickstart.mdx",
-      "sha256": "c8b47432bcf7b96a3921a5e97c12b1bc7a293d4dbacdf36004f1982b1c77bad9",
+      "sha256": "44ba54c20bce609dcea382a741ec9ad22ff4bcc308e5a36471620971d119a470",
       "sources": [
         {
           "path": "README.md"
@@ -21,7 +21,7 @@
     },
     {
       "destination": "content/docs/architecture.mdx",
-      "sha256": "f6893ef5dae3b28a438342173d23d47142e0dd16e8e44fdef1a462f644895433",
+      "sha256": "5789218aa98d860df308e33f5a8a7865c1d2d002ffcc3743b0dabac7aa8d2c3b",
       "sources": [
         {
           "path": "docs/architecture.md"
@@ -57,7 +57,7 @@
     },
     {
       "destination": "content/docs/security/index.mdx",
-      "sha256": "2f6fbf077c9cfcaf09bcf6f8f167b6d6115aeb085e487baec8faa958fdb88bd2",
+      "sha256": "ff30684ff3e1306efdbbda72789ad1a15a4deaf66eb4851d84c5a9e751ef6a28",
       "sources": [
         {
           "path": "docs/security/THREAT_MODEL.md"
@@ -105,7 +105,7 @@
     },
     {
       "destination": "content/docs/roadmap.mdx",
-      "sha256": "2398cb2276c70901fc2937db7fedf2a6068cc87ee8779b4c95a36fe74ad02e49",
+      "sha256": "9b772bb2fcc3996783b3626b9d38f71ffc6280f114c2b8a493b69c7882e05acd",
       "sources": [
         {
           "path": "ROADMAP.md"

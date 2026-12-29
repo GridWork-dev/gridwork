@@ -32,12 +32,18 @@ context runtime and bundled setup were unfinished.
 - **Leases are advisory.** `AcquireLease` does not reject overlapping exclusive
   leases across different lease IDs, never assigns `gwk.lease.fence_token`, and
   does not block a deposed holder from submitting worktree or attempt commands.
-- **Wall-clock TTLs and caller-stamped grants.** Lease expiry, stale-attempt
-  burial, and PTY delivery leases compare against PostgreSQL wall-clock `now()`,
-  so clock jumps can prematurely expire live work or delay expiry. Non-PTY
-  authority grants (`issue_command` and `config_change` evidence) compare expiry
-  against the caller-supplied `issued_at` timestamp rather than the database
-  clock.
+  `RenewLease`, `ReleaseLease`, and `ExpireLease` check `expected_version`
+  first (`stale_version` on mismatch), refuse mutations once a lease has left
+  `held` (`validation`), and compare `expires_at <= clock_timestamp()` under
+  the writer lock — matching `ttl_sweep` — so an elapsed lease cannot be
+  renewed or released before the sweep runs, and a live or TTL-less lease
+  cannot be expired early.
+- **Wall-clock TTLs and caller-stamped grants.** Lease deadline checks,
+  `ttl_sweep`, stale-attempt burial, and PTY delivery leases compare against
+  PostgreSQL's wall clock, so clock jumps can prematurely expire live work or
+  delay expiry. Non-PTY authority grants (`issue_command` and `config_change`
+  evidence) compare expiry against the caller-supplied `issued_at` timestamp
+  rather than the database clock.
 - **Writer fencing scope.** `EventStore::grant_fence` fences callers of the
   low-level `EventStore::append` trait; the daemon command path relies on
   `WriterLock` and the durable boot epoch instead.

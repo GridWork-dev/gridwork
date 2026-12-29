@@ -25,10 +25,14 @@ The shared language everything else speaks. Seven crates were published at 0.0.3
 
 - A daemon owning an append-only event store — the sole writer. One writer row, locked
   for the length of each append, so sequence order *is* commit order across processes;
-  a fence token deposes a previous writer and omitting it is refused, not skipped
-- Projections written in the same transaction as their events, so a committed log and
-  its projections cannot disagree. Rebuildable — into a scratch database, compared by
-  hash, never swapped as a side effect
+  the daemon enforces single-writer authority via `WriterLock` and the durable boot
+  epoch, while low-level `EventStore::append` calls require the current fence token
+  once one is granted (omitting it is refused, not skipped)
+- Replayable projections written in the same transaction as their events, so a
+  committed log and its projections cannot disagree. Rebuildable — into a scratch
+  database, compared by hash, never swapped as a side effect (`gwk.receipt` and
+  `gwk.attention_item` also record paged authority refusals without a log event and
+  are excluded from replay and checkpoint digests)
 - Content-addressed blobs: a chunked AEAD container sealed against truncation, envelope
   encryption, and pin / unpin / sweep / crypto-shred retention
 - The attention queue: one prioritized feed of everything that needs a human

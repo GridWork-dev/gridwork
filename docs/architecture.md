@@ -18,14 +18,16 @@ The event log owns **operational history** — not every byte in the system.
 
 | Truth | Owner |
 | --- | --- |
-| Tasks, attempts, messages, commands, gates, receipts, budgets, telemetry | the append-only event log (`gwk.event`) — everything else is a projection |
-| Current-state views, queues, boards, watermarks | projections — derived, rebuildable from the log, never hand-edited |
+| Tasks, attempts, messages, commands, gates, budgets, telemetry | the append-only event log (`gwk.event`) — paged authority refusals write `gwk.receipt` and `gwk.attention_item` rows without an event |
+| Current-state views, queues, boards, watermarks | projections — derived from the log, never hand-edited (replayable tables rebuild from `gwk.event`; `gwk.receipt` and `gwk.attention_item` are excluded from replay and checkpoint digests) |
 | Large payloads (transcripts, diffs, recordings) | content-addressed blobs, referenced from events by digest (`payload_ref`) |
 | Working trees, repositories | git — the log records *references* (SHAs, branches, lease state), never file contents |
 | Ephemeral runtime observation (liveness, load) | TTL'd observed state — explicitly OUTSIDE the log and the FSMs |
 
-One consequence is non-negotiable: there is no second operational database.
-A view that cannot be rebuilt from the log is a bug.
+One consequence is the design rule: there is no second operational database.
+Except for `gwk.receipt` and `gwk.attention_item` (which also record paged
+authority refusals without an event in `gwk.event` and are excluded from
+checkpoint digests), every projection is rebuildable from the log.
 
 ## Topology
 
@@ -49,9 +51,11 @@ local trust boundary, reinforced by a same-EUID peer check. See
 `docs/decisions/0001-wire-codec.md` and
 `docs/decisions/0002-listener-before-auth.md`.
 
-**Singleton fencing.** One kernel writes per store. Fencing tokens (strictly
-increasing, invalidated on re-grant) make a deposed writer's appends fail
-loudly instead of corrupting order.
+**Singleton fencing.** One kernel writes per store. Strictly increasing fence
+tokens (invalidated on re-grant) guard low-level `EventStore::append` calls;
+the daemon command path enforces single-writer authority through `WriterLock`
+and the durable boot epoch instead. Leases in `gwk.lease` are advisory and
+carry no fence token.
 
 ## The append actor
 
@@ -82,8 +86,9 @@ sits in tells you whether it is contract or mechanism.
 Every consumer holds a durable cursor (`global_sequence`). Notifications are
 an optimization, never load-bearing: a consumer that sleeps through every
 wakeup recovers the complete suffix by re-reading from its cursor. Rebuild is
-deterministic — replaying the same log yields the same projection, byte for
-byte.
+deterministic — replaying the same log yields the same replayable projections,
+byte for byte (`gwk.receipt` and `gwk.attention_item` are excluded because
+paged authority refusals write them without a log event).
 
 ## Payloads and blobs
 

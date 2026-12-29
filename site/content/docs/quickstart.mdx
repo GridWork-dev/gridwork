@@ -3,7 +3,7 @@ title: Run GridWork today
 description: Certify a sample stream, install the gw CLI, initialize a PostgreSQL 16 kernel, and understand the current limits.
 ---
 
-{/* curated-from: README.md sha256=53eec64d8419711b440fed2ba8b97978f3402404f91305f4ce2c980df8433465 */}
+{/* curated-from: README.md sha256=560322177bd099df8797e619bec2dfe997d497f526d22c59018108376387c8a8 */}
 
 ## Before you clone
 
@@ -71,12 +71,21 @@ runtime environment. Health reports a sealed kernel before the console opens.
 
 - **Leases are advisory.** Overlapping exclusive leases across distinct lease
   IDs are not rejected, `gwk.lease.fence_token` is never assigned, and a
-  deposed holder can still submit worktree or attempt commands.
-- **Wall-clock TTLs and caller-stamped grants.** Lease expiry, stale-attempt
-  burial, and PTY delivery leases compare PostgreSQL wall-clock `now()`, so
-  clock jumps can prematurely expire live work or delay expiry. Non-PTY
-  authority grants compare expiry against the caller-supplied `issued_at`
-  timestamp.
+  deposed holder can still submit worktree or attempt commands. `RenewLease`,
+  `ReleaseLease`, and `ExpireLease` check `expected_version` first
+  (`stale_version` on mismatch), refuse mutations once a lease has left `held`
+  (`validation`), and compare `expires_at <= clock_timestamp()` under the
+  writer lock — matching `ttl_sweep` — so an elapsed lease cannot be renewed or
+  released before the sweep runs, and a live or TTL-less lease cannot be
+  expired early.
+- **Wall-clock TTLs and caller-stamped grants.** Lease deadline checks,
+  `ttl_sweep`, stale-attempt burial, and PTY delivery leases compare against
+  PostgreSQL's wall clock, so clock jumps can prematurely expire live work or
+  delay expiry. Non-PTY authority grants compare expiry against the
+  caller-supplied `issued_at` timestamp.
+- **Writer fencing scope.** `EventStore::grant_fence` fences low-level
+  `EventStore::append` callers; the daemon command path relies on `WriterLock`
+  and the durable boot epoch instead.
 - **Rows outside log replay.** Paged authority refusals write `gwk.receipt` and
   `gwk.attention_item` rows without an event, so those two tables cannot be
   rebuilt from the log and are excluded from checkpoint digests.

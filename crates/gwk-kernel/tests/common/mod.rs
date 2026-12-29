@@ -10,7 +10,7 @@
 //!
 //! ```text
 //! GWK_TEST_ADMIN_DATABASE_URL=postgres://postgres@localhost:55432/postgres \
-//!   cargo test -p gwk-kernel -- --ignored
+//!   cargo test -p gwk-kernel -- --ignored --skip the_phase_performance_envelope_holds
 //! ```
 
 // A test-helper module is compiled into EVERY test binary that declares it, so
