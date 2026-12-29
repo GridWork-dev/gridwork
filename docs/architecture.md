@@ -18,7 +18,7 @@ The event log owns **operational history** — not every byte in the system.
 
 | Truth | Owner |
 | --- | --- |
-| Tasks, attempts, messages, commands, gates, budgets, telemetry | the append-only event log (`gwk.event`) — paged authority refusals write `gwk.receipt` and `gwk.attention_item` rows without an event |
+| Tasks, attempts, messages, commands, gates, budgets, telemetry | the append-only event log (`gwk.event`) — paged authority refusals and refused PTY commands write `gwk.receipt` (and for pages, `gwk.attention_item`) rows without an event |
 | Current-state views, queues, boards, watermarks | projections — derived from the log, never hand-edited (replayable tables rebuild from `gwk.event`; `gwk.receipt` and `gwk.attention_item` are excluded from replay and checkpoint digests) |
 | Large payloads (transcripts, diffs, recordings) | content-addressed blobs, referenced from events by digest (`payload_ref`) |
 | Working trees, repositories | git — the log records *references* (SHAs, branches, lease state), never file contents |
@@ -26,8 +26,9 @@ The event log owns **operational history** — not every byte in the system.
 
 One consequence is the design rule: there is no second operational database.
 Except for `gwk.receipt` and `gwk.attention_item` (which also record paged
-authority refusals without an event in `gwk.event` and are excluded from
-checkpoint digests), every projection is rebuildable from the log.
+authority refusals and refused PTY commands without an event in `gwk.event` and
+are excluded from checkpoint digests), every projection is rebuildable from the
+log.
 
 ## Topology
 
@@ -88,7 +89,8 @@ an optimization, never load-bearing: a consumer that sleeps through every
 wakeup recovers the complete suffix by re-reading from its cursor. Rebuild is
 deterministic — replaying the same log yields the same replayable projections,
 byte for byte (`gwk.receipt` and `gwk.attention_item` are excluded because
-paged authority refusals write them without a log event).
+paged authority refusals and refused PTY commands write them without a log
+event).
 
 ## Payloads and blobs
 

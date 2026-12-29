@@ -3,7 +3,7 @@ title: Threat model
 description: The same-user trust boundary and the kernel’s protections.
 ---
 
-{/* curated-from: docs/security/THREAT_MODEL.md sha256=536e6baec9b71a93d357a1978e19dbbde27b3584ba641bdb667ce4fb25381f53 */}
+{/* curated-from: docs/security/THREAT_MODEL.md sha256=7b82d43e771337732ed440dcf9277c797f6ea46d4eb79c8b72d45c9be68746a4 */}
 {/* curated-from: SECURITY.md sha256=79063d642835b2e46a4cb2cc541cd4a4d0c0b52d56dd03ecd5ca5fcddd52bae7 */}
 
 What GridWork defends against, what it deliberately does not, and where each
@@ -122,8 +122,8 @@ storage level (privilege hardening in deployment); the append actor, writer
 lock, and boot epoch prevent write races (with fence tokens on low-level
 `EventStore::append`); replayable projections are rebuildable from the log
 (`gwk.receipt` and `gwk.attention_item` are excluded because paged authority
-refusals write them without a log event), so a poisoned cache is recoverable by
-rebuild. **Explicit non-claim:** `gwk-cert` checks
+refusals and refused PTY commands write them without a log event), so a
+poisoned cache is recoverable by rebuild. **Explicit non-claim:** `gwk-cert` checks
 internal consistency of a stream — it cannot detect a coherent FORGERY from
 stream input alone. Tamper *evidence* is a storage/provenance property
 (append-only enforcement, host controls), not a stream-inspection property.
@@ -147,8 +147,8 @@ Replayable projections exist, are written in the same transaction as their
 events, and are rebuildable — into a SCRATCH database, compared by hash, never
 swapped as a side effect, because replacing live state is an operator act with
 its own blast radius. (`gwk.receipt` and `gwk.attention_item` also record paged
-authority refusals without a log event, so they are excluded from replay and
-checkpoint digests.) The live tables refuse to be reset at all, which is what
+authority refusals and refused PTY commands without a log event, so they are
+excluded from replay and checkpoint digests.) The live tables refuse to be reset at all, which is what
 makes a projection row unforgeable by anything except a replay of the log. One
 consequence is deliberate and worth stating: a checkpoint cannot be restored, so
 recovery replays, and after a crash it answers "unverified" rather than implying

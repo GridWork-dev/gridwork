@@ -31,8 +31,9 @@ The shared language everything else speaks. Seven crates were published at 0.0.3
 - Replayable projections written in the same transaction as their events, so a
   committed log and its projections cannot disagree. Rebuildable — into a scratch
   database, compared by hash, never swapped as a side effect (`gwk.receipt` and
-  `gwk.attention_item` also record paged authority refusals without a log event and
-  are excluded from replay and checkpoint digests)
+  `gwk.attention_item` also record paged authority refusals and refused PTY
+  commands without a log event and are excluded from replay and checkpoint
+  digests)
 - Content-addressed blobs: a chunked AEAD container sealed against truncation, envelope
   encryption, and pin / unpin / sweep / crypto-shred retention
 - The attention queue: one prioritized feed of everything that needs a human

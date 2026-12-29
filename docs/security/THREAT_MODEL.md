@@ -116,8 +116,8 @@ storage level (privilege hardening in deployment); the append actor, writer
 lock, and boot epoch prevent write races (with fence tokens on low-level
 `EventStore::append`); replayable projections are rebuildable from the log
 (`gwk.receipt` and `gwk.attention_item` are excluded because paged authority
-refusals write them without a log event), so a poisoned cache is recoverable by
-rebuild. **Explicit non-claim:** `gwk-cert` checks
+refusals and refused PTY commands write them without a log event), so a
+poisoned cache is recoverable by rebuild. **Explicit non-claim:** `gwk-cert` checks
 internal consistency of a stream — it cannot detect a coherent FORGERY from
 stream input alone. Tamper *evidence* is a storage/provenance property
 (append-only enforcement, host controls), not a stream-inspection property.
@@ -141,8 +141,8 @@ Replayable projections exist, are written in the same transaction as their
 events, and are rebuildable — into a SCRATCH database, compared by hash, never
 swapped as a side effect, because replacing live state is an operator act with
 its own blast radius. (`gwk.receipt` and `gwk.attention_item` also record paged
-authority refusals without a log event, so they are excluded from replay and
-checkpoint digests.) The live tables refuse to be reset at all, which is what
+authority refusals and refused PTY commands without a log event, so they are
+excluded from replay and checkpoint digests.) The live tables refuse to be reset at all, which is what
 makes a projection row unforgeable by anything except a replay of the log. One
 consequence is deliberate and worth stating: a checkpoint cannot be restored, so
 recovery replays, and after a crash it answers "unverified" rather than implying

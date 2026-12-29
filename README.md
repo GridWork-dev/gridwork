@@ -47,9 +47,10 @@ context runtime and bundled setup were unfinished.
 - **Writer fencing scope.** `EventStore::grant_fence` fences callers of the
   low-level `EventStore::append` trait; the daemon command path relies on
   `WriterLock` and the durable boot epoch instead.
-- **Rows outside log replay.** Paged authority refusals write `gwk.receipt` and
-  `gwk.attention_item` rows without an event in `gwk.event`, so those two tables
-  cannot be rebuilt from the log and are excluded from checkpoint digests.
+- **Rows outside log replay.** Paged authority refusals and refused PTY
+  commands write `gwk.receipt` (and for pages, `gwk.attention_item`) rows
+  without an event in `gwk.event`, so those two tables cannot be rebuilt from
+  the log and are excluded from checkpoint digests.
 - **PostgreSQL integration tests.** To run the server-backed suite locally,
   follow [crates/gwk-kernel/tests/README.md](crates/gwk-kernel/tests/README.md)
   and skip `the_phase_performance_envelope_holds` in debug builds.
