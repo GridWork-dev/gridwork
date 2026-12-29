@@ -965,7 +965,7 @@ async fn the_lease_spine_carries_its_own_cas_to_release_and_expiry() {
     let maintenance = maintenance_pool().await;
     let (name, store) = fresh_store(&maintenance, "lease", 64).await;
 
-    let acquire = |id: &str| KernelCommand::AcquireLease {
+    let acquire = |id: &str, expires_at: &str| KernelCommand::AcquireLease {
         lease_id: LeaseId::new(id),
         mode: LeaseMode::Exclusive,
         holder: Some("a-1".into()),
@@ -974,17 +974,17 @@ async fn the_lease_spine_carries_its_own_cas_to_release_and_expiry() {
         path: None,
         branch: None,
         base_sha: None,
-        expires_at: Some(Timestamp::new("2026-07-28T01:00:00Z")),
+        expires_at: Some(Timestamp::new(expires_at)),
     };
 
-    apply(&store, "l-1", acquire("l-1")).await;
+    apply(&store, "l-1", acquire("l-1", "2099-07-28T01:00:00Z")).await;
     apply(
         &store,
         "renew",
         KernelCommand::RenewLease {
             lease_id: LeaseId::new("l-1"),
             expected_version: 1,
-            expires_at: Some(Timestamp::new("2026-07-28T02:00:00Z")),
+            expires_at: Some(Timestamp::new("2099-07-28T02:00:00Z")),
         },
     )
     .await;
@@ -1003,7 +1003,7 @@ async fn the_lease_spine_carries_its_own_cas_to_release_and_expiry() {
     };
     assert_eq!((state.as_str(), version), ("held", 2));
     assert!(
-        expires.is_some_and(|e| e.starts_with("2026-07-28T02:")),
+        expires.is_some_and(|e| e.starts_with("2099-07-28T02:")),
         "the renewal did not move the deadline"
     );
 
@@ -1029,7 +1029,7 @@ async fn the_lease_spine_carries_its_own_cas_to_release_and_expiry() {
         },
     )
     .await;
-    apply(&store, "l-2", acquire("l-2")).await;
+    apply(&store, "l-2", acquire("l-2", "2000-01-01T00:00:00Z")).await;
     apply(
         &store,
         "expire",
@@ -1253,7 +1253,7 @@ async fn an_expired_or_released_lease_cannot_be_renewed_or_re_transitioned() {
     let maintenance = maintenance_pool().await;
     let (name, store) = fresh_store(&maintenance, "lease_state_guard", 64).await;
 
-    let acquire = |id: &str| KernelCommand::AcquireLease {
+    let acquire = |id: &str, expires_at: Option<&str>| KernelCommand::AcquireLease {
         lease_id: LeaseId::new(id),
         mode: LeaseMode::Exclusive,
         holder: Some("worker-a".into()),
@@ -1262,11 +1262,16 @@ async fn an_expired_or_released_lease_cannot_be_renewed_or_re_transitioned() {
         path: Some("/w/one".into()),
         branch: Some("main".into()),
         base_sha: None,
-        expires_at: Some(Timestamp::new("2026-07-28T01:00:00Z")),
+        expires_at: expires_at.map(Timestamp::new),
     };
 
     // Expired lease: must refuse renew, release, and second expire.
-    apply(&store, "acq-exp", acquire("l-exp")).await;
+    apply(
+        &store,
+        "acq-exp",
+        acquire("l-exp", Some("2000-01-01T00:00:00Z")),
+    )
+    .await;
     apply(
         &store,
         "exp-1",
@@ -1313,7 +1318,12 @@ async fn an_expired_or_released_lease_cannot_be_renewed_or_re_transitioned() {
     assert_eq!(code, KernelErrorCode::Validation);
 
     // Released lease: must refuse renew, expire, and second release.
-    apply(&store, "acq-rel", acquire("l-rel")).await;
+    apply(
+        &store,
+        "acq-rel",
+        acquire("l-rel", Some("2099-01-01T00:00:00Z")),
+    )
+    .await;
     apply(
         &store,
         "rel-1",
@@ -1359,6 +1369,209 @@ async fn an_expired_or_released_lease_cannot_be_renewed_or_re_transitioned() {
     )
     .await;
     assert_eq!(code, KernelErrorCode::Validation);
+
+    drop_database(&maintenance, &name).await;
+}
+
+#[tokio::test]
+#[ignore = "needs a PostgreSQL; see tests/common/mod.rs"]
+async fn lease_cas_precedence_and_database_clock_deadlines_are_enforced() {
+    let maintenance = maintenance_pool().await;
+    let (name, store) = fresh_store(&maintenance, "lease_deadline_cas", 64).await;
+
+    let acquire = |id: &str, expires_at: Option<&str>| KernelCommand::AcquireLease {
+        lease_id: LeaseId::new(id),
+        mode: LeaseMode::Exclusive,
+        holder: Some("worker-a".into()),
+        scope: Some("worktree".into()),
+        repo: Some("gridwork".into()),
+        path: Some("/w/shared".into()),
+        branch: Some("main".into()),
+        base_sha: None,
+        expires_at: expires_at.map(Timestamp::new),
+    };
+
+    // 1. CAS version check runs before terminal-state refusal: releasing with a
+    //    stale version and a fresh idempotency key still returns StaleVersion,
+    //    while replaying the original key still returns the original event.
+    apply(
+        &store,
+        "acq-cas",
+        acquire("l-cas", Some("2099-01-01T00:00:00Z")),
+    )
+    .await;
+    let release = KernelCommand::ReleaseLease {
+        lease_id: LeaseId::new("l-cas"),
+        expected_version: 1,
+        disposition: Some("clean".into()),
+    };
+    let first = apply(&store, "rel-cas", release.clone()).await;
+    let replay = apply(&store, "rel-cas", release.clone()).await;
+    assert_eq!(first, replay);
+
+    let (code, _) = refuse(&store, "rel-cas-stale", release).await;
+    assert_eq!(code, KernelErrorCode::StaleVersion);
+
+    let (code, _) = refuse(
+        &store,
+        "rel-cas-current",
+        KernelCommand::ReleaseLease {
+            lease_id: LeaseId::new("l-cas"),
+            expected_version: 2,
+            disposition: Some("clean".into()),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    // 2. Past-deadline held leases cannot be renewed or released even before
+    //    ttl_sweep runs, and stale version still beats deadline refusal.
+    apply(
+        &store,
+        "acq-late-renew",
+        acquire("l-late-renew", Some("2000-01-01T00:00:00Z")),
+    )
+    .await;
+    apply(
+        &store,
+        "acq-late-release",
+        acquire("l-late-release", Some("2000-01-01T00:00:00Z")),
+    )
+    .await;
+
+    let (code, _) = refuse(
+        &store,
+        "late-renew-stale",
+        KernelCommand::RenewLease {
+            lease_id: LeaseId::new("l-late-renew"),
+            expected_version: 9,
+            expires_at: Some(Timestamp::new("2099-01-01T00:00:00Z")),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::StaleVersion);
+
+    let (code, _) = refuse(
+        &store,
+        "late-renew",
+        KernelCommand::RenewLease {
+            lease_id: LeaseId::new("l-late-renew"),
+            expected_version: 1,
+            expires_at: Some(Timestamp::new("2099-01-01T00:00:00Z")),
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    let (code, _) = refuse(
+        &store,
+        "late-release",
+        KernelCommand::ReleaseLease {
+            lease_id: LeaseId::new("l-late-release"),
+            expected_version: 1,
+            disposition: None,
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    // 3. Future-dated and TTL-less held leases cannot be expired early, and
+    //    valid operations on them continue to succeed.
+    apply(
+        &store,
+        "acq-live",
+        acquire("l-live", Some("2099-01-01T00:00:00Z")),
+    )
+    .await;
+    apply(&store, "acq-nottl", acquire("l-nottl", None)).await;
+
+    let (code, _) = refuse(
+        &store,
+        "early-expire-live",
+        KernelCommand::ExpireLease {
+            lease_id: LeaseId::new("l-live"),
+            expected_version: 1,
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    let (code, _) = refuse(
+        &store,
+        "early-expire-nottl",
+        KernelCommand::ExpireLease {
+            lease_id: LeaseId::new("l-nottl"),
+            expected_version: 1,
+        },
+    )
+    .await;
+    assert_eq!(code, KernelErrorCode::Validation);
+
+    apply(
+        &store,
+        "renew-live",
+        KernelCommand::RenewLease {
+            lease_id: LeaseId::new("l-live"),
+            expected_version: 1,
+            expires_at: Some(Timestamp::new("2099-02-01T00:00:00Z")),
+        },
+    )
+    .await;
+    apply(
+        &store,
+        "renew-nottl",
+        KernelCommand::RenewLease {
+            lease_id: LeaseId::new("l-nottl"),
+            expected_version: 1,
+            expires_at: None,
+        },
+    )
+    .await;
+    apply(
+        &store,
+        "release-nottl",
+        KernelCommand::ReleaseLease {
+            lease_id: LeaseId::new("l-nottl"),
+            expected_version: 2,
+            disposition: Some("clean".into()),
+        },
+    )
+    .await;
+
+    // 4. Both late leases remain eligible for ttl_sweep because late renew and
+    //    release were refused; the live lease is untouched.
+    let mut swept = gwk_kernel::ttl_sweep::sweep_once(&store)
+        .await
+        .expect("sweep")
+        .leases_expired;
+    swept.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+    assert_eq!(
+        swept,
+        vec![LeaseId::new("l-late-release"), LeaseId::new("l-late-renew")]
+    );
+
+    // 5. Shared deadline-boundary rule: at exact equality (`expires_at == now`)
+    //    PostgreSQL evaluates the shared predicate as expired (`true`); strictly
+    //    before the deadline evaluates as live (`false`).
+    let boundary_sql = format!(
+        "SELECT ({}) FROM gwk.lease WHERE id = $1",
+        gwk_kernel::ttl_sweep::LEASE_DEADLINE_REACHED_PREDICATE
+            .replace("clock_timestamp()", "$2::timestamptz")
+    );
+    let at_end: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(boundary_sql.clone()))
+        .bind("l-live")
+        .bind("2099-02-01T00:00:00Z")
+        .fetch_one(store.pool())
+        .await
+        .expect("exact boundary");
+    assert!(at_end, "exact deadline instant must count as expired");
+    let before_end: bool = sqlx::query_scalar(sqlx::AssertSqlSafe(boundary_sql))
+        .bind("l-live")
+        .bind("2099-01-31T23:59:59.999999Z")
+        .fetch_one(store.pool())
+        .await
+        .expect("before boundary");
+    assert!(!before_end, "instant before deadline must count as live");
 
     drop_database(&maintenance, &name).await;
 }

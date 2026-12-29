@@ -137,6 +137,23 @@ pub async fn run(store: Arc<PgEventStore>, interval: Duration) {
 
 /// One pass at the threshold production wires: [`STALE_AFTER`].
 ///
+/// Shared SQL predicate for whether a lease's deadline has been reached under
+/// PostgreSQL's live clock (`clock_timestamp()`). Equality (`<=`) counts as
+/// expired for both `ttl_sweep` and lease commands (`RenewLease`,
+/// `ReleaseLease`, `ExpireLease`); live means strictly before the deadline
+/// (`>` or `expires_at IS NULL`).
+macro_rules! lease_deadline_reached_sql {
+    ($col:literal) => {
+        concat!($col, " IS NOT NULL AND ", $col, " <= clock_timestamp()")
+    };
+}
+pub(crate) use lease_deadline_reached_sql;
+
+/// Exported copy of the unprefixed deadline-reached predicate for integration
+/// boundary checks.
+#[doc(hidden)]
+pub const LEASE_DEADLINE_REACHED_PREDICATE: &str = lease_deadline_reached_sql!("expires_at");
+
 /// Every tick [`run`] takes goes through here, so the shipped value is this
 /// function's, never a caller's.
 pub async fn sweep_once(store: &PgEventStore) -> Result<SweepReport> {
@@ -164,7 +181,7 @@ pub async fn sweep_once_with(store: &PgEventStore, stale_after: Duration) -> Res
     // round trip per command.
     let issued_at = db_now(store).await?;
 
-    let expired: Vec<(String, i64, String)> = sqlx::query_as(
+    let expired: Vec<(String, i64, String)> = sqlx::query_as(concat!(
         "SELECT l.id, l.version, e.project_id \
          FROM gwk.lease l \
          JOIN LATERAL ( \
@@ -172,8 +189,9 @@ pub async fn sweep_once_with(store: &PgEventStore, stale_after: Duration) -> Res
              WHERE aggregate_type = 'lease' AND aggregate_id = l.id \
              ORDER BY aggregate_version LIMIT 1 \
          ) e ON true \
-         WHERE l.state = 'held' AND l.expires_at IS NOT NULL AND l.expires_at < now()",
-    )
+         WHERE l.state = 'held' AND ",
+        lease_deadline_reached_sql!("l.expires_at"),
+    ))
     .fetch_all(store.pool())
     .await
     .map_err(KernelError::Database)?;
@@ -311,7 +329,7 @@ async fn sweep_stale_attempts(
     issued_at: &Timestamp,
     report: &mut SweepReport,
 ) -> Result<()> {
-    let rows: Vec<(String, i64, String, f64)> = sqlx::query_as(
+    let rows: Vec<(String, i64, String, f64)> = sqlx::query_as(concat!(
         "SELECT a.id, a.version, e.project_id, \
                 extract(epoch FROM now() - a.updated_at)::float8 \
          FROM gwk.attempt a \
@@ -326,10 +344,13 @@ async fn sweep_stale_attempts(
                SELECT 1 FROM gwk.lease l \
                WHERE l.id = a.worktree_lease_id AND l.state = 'held' \
                  AND l.expires_at IS NOT NULL \
+                 AND NOT (",
+        lease_deadline_reached_sql!("l.expires_at"),
+        ") \
            ) \
          ORDER BY a.id \
          LIMIT $3",
-    )
+    ))
     .bind(stale_state_names()?)
     .bind(stale_after.as_secs_f64())
     .bind(STALE_SWEEP_BATCH)
@@ -414,13 +435,13 @@ fn version_of(raw: i64) -> Result<u32> {
     u32::try_from(raw).map_err(|_| KernelError::Schema(format!("version {raw} out of u32 range")))
 }
 
-/// The database's own clock — not the process's. `RenewLease`/`ExpireLease`
-/// compare `expires_at` against Postgres's `now()` too, and a sweep that
-/// stamped its commands from a clock that could disagree with that
+/// The database's own clock — not the process's. Lease commands and the sweep
+/// both evaluate `expires_at <= clock_timestamp()` on Postgres's clock, and a
+/// sweep that stamped its commands from a clock that could disagree with that
 /// comparison would be describing an instant nothing else in the contract
 /// uses.
 async fn db_now(store: &PgEventStore) -> Result<Timestamp> {
-    let text: String = sqlx::query_scalar("SELECT to_json(now()) #>> '{}'")
+    let text: String = sqlx::query_scalar("SELECT to_json(clock_timestamp()) #>> '{}'")
         .fetch_one(store.pool())
         .await
         .map_err(KernelError::Database)?;
@@ -527,6 +548,14 @@ mod tests {
              the production threshold is this file's, never a caller's. (This is \
              a source-text pin: a rename or reflow of the wiring line reds it \
              too — update the needle alongside, don't hunt a threshold bug.)"
+        );
+    }
+
+    #[test]
+    fn lease_deadline_predicate_treats_equality_as_expired() {
+        assert_eq!(
+            LEASE_DEADLINE_REACHED_PREDICATE,
+            "expires_at IS NOT NULL AND expires_at <= clock_timestamp()"
         );
     }
 }

@@ -63,7 +63,14 @@ use crate::store::{MAX_INFLIGHT_APPENDS, PgEventStore, current_aggregate_version
 const TASK_CURSOR: &str = "SELECT state, version FROM gwk.task WHERE id = $1";
 const ATTEMPT_CURSOR: &str = "SELECT state, version FROM gwk.attempt WHERE id = $1";
 const ATTEMPT_VERSION: &str = "SELECT version FROM gwk.attempt WHERE id = $1";
-const LEASE_CURSOR: &str = "SELECT state, version FROM gwk.lease WHERE id = $1";
+const LEASE_CURSOR: &str = concat!(
+    "SELECT state, version, \
+            expires_at IS NOT NULL AS has_expiry, \
+            (",
+    crate::ttl_sweep::lease_deadline_reached_sql!("expires_at"),
+    ") AS deadline_reached \
+     FROM gwk.lease WHERE id = $1",
+);
 const DISPATCH_NODE_VERSION: &str = "SELECT version FROM gwk.dispatch_node WHERE id = $1";
 const WORKSPACE_NODE_VERSION: &str = "SELECT version FROM gwk.workspace_node WHERE id = $1";
 const WORKSPACE_NODE_KIND: &str = "SELECT kind FROM gwk.workspace_node WHERE id = $1";
@@ -2057,14 +2064,9 @@ async fn decide(
                 .await
                 .map_err(|e| Refusal::storage(format!("read lease {lease_id}: {e}")))?
                 .ok_or_else(|| Refusal::not_found(format!("no lease {lease_id}")))?;
-            let state: String = row
-                .try_get("state")
-                .map_err(|e| Refusal::storage(format!("column state: {e}")))?;
-            if state != "held" {
-                return Err(Refusal::validation(format!(
-                    "lease {lease_id} is {state} and cannot be modified"
-                )));
-            }
+            // CAS version check first (`docs/protocol.md`): a stale retry with
+            // an old version gets `stale_version` even after the lease left
+            // `held` or reached its deadline.
             let actual = row_version(&row)?;
             if actual != *expected_version {
                 return Err(Refusal::new(
@@ -2074,6 +2076,46 @@ async fn decide(
                 .with_detail(
                     serde_json::json!({ "actual": actual, "expected": expected_version }),
                 ));
+            }
+            let state: String = row
+                .try_get("state")
+                .map_err(|e| Refusal::storage(format!("column state: {e}")))?;
+            if state != "held" {
+                return Err(Refusal::validation(format!(
+                    "lease {lease_id} is {state} and cannot be modified"
+                )));
+            }
+            // Evaluated under the writer lock against PostgreSQL's live clock:
+            // a lease with a deadline is expired at or after `expires_at`
+            // (`expires_at <= clock_timestamp()`), sharing one boundary with
+            // `ttl_sweep`.
+            let has_expiry: bool = row
+                .try_get("has_expiry")
+                .map_err(|e| Refusal::storage(format!("column has_expiry: {e}")))?;
+            let deadline_reached: bool = row
+                .try_get("deadline_reached")
+                .map_err(|e| Refusal::storage(format!("column deadline_reached: {e}")))?;
+            match command {
+                C::RenewLease { .. } | C::ReleaseLease { .. } => {
+                    if deadline_reached {
+                        return Err(Refusal::validation(format!(
+                            "lease {lease_id} has reached its deadline and cannot be modified"
+                        )));
+                    }
+                }
+                C::ExpireLease { .. } => {
+                    if !has_expiry {
+                        return Err(Refusal::validation(format!(
+                            "lease {lease_id} has no deadline and cannot expire"
+                        )));
+                    }
+                    if !deadline_reached {
+                        return Err(Refusal::validation(format!(
+                            "lease {lease_id} has not reached its deadline yet"
+                        )));
+                    }
+                }
+                _ => {}
             }
             actual
         }
