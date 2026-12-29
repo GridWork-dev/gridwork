@@ -654,8 +654,8 @@ pub struct PtySessionTemplate {
 }
 
 /// An advisory lease over a scope (worktree, file set, singleton role).
-/// `fence_token` increases on every re-grant of the same scope; storage rejects
-/// writes presenting a stale token.
+/// `fence_token` is reserved in the schema and is never assigned or checked by
+/// kernel commands.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]
 #[serde(deny_unknown_fields)]
 pub struct Lease {

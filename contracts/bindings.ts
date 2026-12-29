@@ -2480,8 +2480,8 @@ detail?: JsonValue | null }) & { address?: never; cols?: never; command_id?: nev
 
 /**
  *  An advisory lease over a scope (worktree, file set, singleton role).
- *  `fence_token` increases on every re-grant of the same scope; storage rejects
- *  writes presenting a stale token.
+ *  `fence_token` is reserved in the schema and is never assigned or checked by
+ *  kernel commands.
  */
 export type Lease = Lease_Serialize | Lease_Deserialize;
 
@@ -2517,8 +2517,8 @@ export type LeaseState = "held" | "released" | "expired";
 
 /**
  *  An advisory lease over a scope (worktree, file set, singleton role).
- *  `fence_token` increases on every re-grant of the same scope; storage rejects
- *  writes presenting a stale token.
+ *  `fence_token` is reserved in the schema and is never assigned or checked by
+ *  kernel commands.
  */
 export type Lease_Deserialize = {
 	id: LeaseId,
@@ -2543,8 +2543,8 @@ export type Lease_Deserialize = {
 
 /**
  *  An advisory lease over a scope (worktree, file set, singleton role).
- *  `fence_token` increases on every re-grant of the same scope; storage rejects
- *  writes presenting a stale token.
+ *  `fence_token` is reserved in the schema and is never assigned or checked by
+ *  kernel commands.
  */
 export type Lease_Serialize = {
 	id: LeaseId,
