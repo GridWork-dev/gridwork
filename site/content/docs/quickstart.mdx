@@ -3,7 +3,7 @@ title: Run GridWork today
 description: Certify a sample stream, install the gw CLI, initialize a PostgreSQL 16 kernel, and understand the current limits.
 ---
 
-{/* curated-from: README.md sha256=1f338d35565cb7434a811ab20d28ace40111daf27c6c32730f88fe92d09fd507 */}
+{/* curated-from: README.md sha256=53eec64d8419711b440fed2ba8b97978f3402404f91305f4ce2c980df8433465 */}
 
 ## Before you clone
 
@@ -66,3 +66,17 @@ PostgreSQL 16 and the two-role setup in the walkthrough before it can run a kern
 Follow the [disposable PostgreSQL walkthrough](https://github.com/GridWork-dev/gridwork/blob/main/docs/quickstart.md)
 in the repository. It sets up both database roles, the private socket, and the
 runtime environment. Health reports a sealed kernel before the console opens.
+
+## Known limits
+
+- **Leases are advisory.** Overlapping exclusive leases across distinct lease
+  IDs are not rejected, `gwk.lease.fence_token` is never assigned, and a
+  deposed holder can still submit worktree or attempt commands.
+- **Wall-clock TTLs and caller-stamped grants.** Lease expiry, stale-attempt
+  burial, and PTY delivery leases compare PostgreSQL wall-clock `now()`, so
+  clock jumps can prematurely expire live work or delay expiry. Non-PTY
+  authority grants compare expiry against the caller-supplied `issued_at`
+  timestamp.
+- **Rows outside log replay.** Paged authority refusals write `gwk.receipt` and
+  `gwk.attention_item` rows without an event, so those two tables cannot be
+  rebuilt from the log and are excluded from checkpoint digests.

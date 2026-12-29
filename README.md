@@ -27,6 +27,27 @@ decoder and replay panel were never connected. The end-to-end agent control,
 context runtime and bundled setup were unfinished.
 [Integration status](docs/integration-status.md) · [Six-stage roadmap](ROADMAP.md)
 
+## Known limits
+
+- **Leases are advisory.** `AcquireLease` does not reject overlapping exclusive
+  leases across different lease IDs, never assigns `gwk.lease.fence_token`, and
+  does not block a deposed holder from submitting worktree or attempt commands.
+- **Wall-clock TTLs and caller-stamped grants.** Lease expiry, stale-attempt
+  burial, and PTY delivery leases compare against PostgreSQL wall-clock `now()`,
+  so clock jumps can prematurely expire live work or delay expiry. Non-PTY
+  authority grants (`issue_command` and `config_change` evidence) compare expiry
+  against the caller-supplied `issued_at` timestamp rather than the database
+  clock.
+- **Writer fencing scope.** `EventStore::grant_fence` fences callers of the
+  low-level `EventStore::append` trait; the daemon command path relies on
+  `WriterLock` and the durable boot epoch instead.
+- **Rows outside log replay.** Paged authority refusals write `gwk.receipt` and
+  `gwk.attention_item` rows without an event in `gwk.event`, so those two tables
+  cannot be rebuilt from the log and are excluded from checkpoint digests.
+- **PostgreSQL integration tests.** To run the server-backed suite locally,
+  follow [crates/gwk-kernel/tests/README.md](crates/gwk-kernel/tests/README.md)
+  and skip `the_phase_performance_envelope_holds` in debug builds.
+
 ## Try the stream checker
 
 From a checkout, use stable Rust (MSRV 1.94).
