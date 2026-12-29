@@ -1575,3 +1575,121 @@ async fn lease_cas_precedence_and_database_clock_deadlines_are_enforced() {
 
     drop_database(&maintenance, &name).await;
 }
+
+#[tokio::test]
+#[ignore = "needs a PostgreSQL; see tests/common/mod.rs"]
+async fn a_lease_mutation_waiting_past_the_deadline_is_refused() {
+    let maintenance = maintenance_pool().await;
+    let (name, store) = fresh_store(&maintenance, "lease_wait_deadline", 8).await;
+    let store = std::sync::Arc::new(store);
+
+    let deadline: String = sqlx::query_scalar(
+        "SELECT to_json(clock_timestamp() + make_interval(secs => 2.5)) #>> '{}'",
+    )
+    .fetch_one(store.pool())
+    .await
+    .expect("future deadline");
+
+    let acquire = |id: &str| KernelCommand::AcquireLease {
+        lease_id: LeaseId::new(id),
+        mode: LeaseMode::Exclusive,
+        holder: Some("worker-a".into()),
+        scope: Some("worktree".into()),
+        repo: Some("gridwork".into()),
+        path: Some("/w/wait".into()),
+        branch: Some("main".into()),
+        base_sha: None,
+        expires_at: Some(Timestamp::new(&deadline)),
+    };
+    apply(&store, "acq-wait-renew", acquire("l-wait-renew")).await;
+    apply(&store, "acq-wait-release", acquire("l-wait-release")).await;
+
+    // Hold the writer row lock so both requests begin their transactions before
+    // the deadline and only reach `decide` after the deadline has passed.
+    let holder_pool = gwk_kernel::store::connect_pool(&common::secret(&name), 1)
+        .await
+        .expect("holder pool");
+    let mut hold = holder_pool.begin().await.expect("begin holder");
+    sqlx::query("SELECT 1 FROM gwk_internal.writer WHERE id = 1 FOR UPDATE")
+        .execute(&mut *hold)
+        .await
+        .expect("hold writer lock");
+
+    let renew_task = tokio::spawn({
+        let store = std::sync::Arc::clone(&store);
+        async move {
+            store
+                .submit(&envelope(
+                    "wait-renew",
+                    &KernelCommand::RenewLease {
+                        lease_id: LeaseId::new("l-wait-renew"),
+                        expected_version: 1,
+                        expires_at: Some(Timestamp::new("2099-01-01T00:00:00Z")),
+                    },
+                ))
+                .await
+        }
+    });
+    let release_task = tokio::spawn({
+        let store = std::sync::Arc::clone(&store);
+        async move {
+            store
+                .submit(&envelope(
+                    "wait-release",
+                    &KernelCommand::ReleaseLease {
+                        lease_id: LeaseId::new("l-wait-release"),
+                        expected_version: 1,
+                        disposition: None,
+                    },
+                ))
+                .await
+        }
+    });
+
+    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+    let still_early: bool = sqlx::query_scalar("SELECT clock_timestamp() < $1::timestamptz")
+        .bind(&deadline)
+        .fetch_one(store.pool())
+        .await
+        .expect("check early");
+    assert!(still_early, "requests were not queued before the deadline");
+    assert!(!renew_task.is_finished() && !release_task.is_finished());
+
+    tokio::time::sleep(std::time::Duration::from_millis(2600)).await;
+    hold.commit().await.expect("release writer lock");
+
+    let renew_result = renew_task.await.expect("join renew");
+    let release_result = release_task.await.expect("join release");
+    assert!(
+        matches!(
+            renew_result,
+            KernelResult::Error {
+                code: KernelErrorCode::Validation,
+                ..
+            }
+        ),
+        "renewal waiting past the deadline must be refused: {renew_result:?}"
+    );
+    assert!(
+        matches!(
+            release_result,
+            KernelResult::Error {
+                code: KernelErrorCode::Validation,
+                ..
+            }
+        ),
+        "release waiting past the deadline must be refused: {release_result:?}"
+    );
+
+    let mut swept = gwk_kernel::ttl_sweep::sweep_once(&store)
+        .await
+        .expect("sweep")
+        .leases_expired;
+    swept.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+    assert_eq!(
+        swept,
+        vec![LeaseId::new("l-wait-release"), LeaseId::new("l-wait-renew")]
+    );
+
+    drop_database(&maintenance, &name).await;
+}

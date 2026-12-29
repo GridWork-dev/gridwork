@@ -160,6 +160,45 @@ pub async fn sweep_once(store: &PgEventStore) -> Result<SweepReport> {
     sweep_once_with(store, STALE_AFTER).await
 }
 
+/// Query selecting `held` leases whose deadline has been reached under the
+/// shared predicate.
+const EXPIRED_LEASES_QUERY: &str = concat!(
+    "SELECT l.id, l.version, e.project_id \
+     FROM gwk.lease l \
+     JOIN LATERAL ( \
+         SELECT project_id FROM gwk.event \
+         WHERE aggregate_type = 'lease' AND aggregate_id = l.id \
+         ORDER BY aggregate_version LIMIT 1 \
+     ) e ON true \
+     WHERE l.state = 'held' AND ",
+    lease_deadline_reached_sql!("l.expires_at"),
+);
+
+/// Query selecting stale attempts that have no live lease under the shared
+/// deadline predicate.
+const STALE_ATTEMPTS_QUERY: &str = concat!(
+    "SELECT a.id, a.version, e.project_id, \
+            extract(epoch FROM now() - a.updated_at)::float8 \
+     FROM gwk.attempt a \
+     JOIN LATERAL ( \
+         SELECT project_id FROM gwk.event \
+         WHERE aggregate_type = 'attempt' AND aggregate_id = a.id \
+         ORDER BY aggregate_version LIMIT 1 \
+     ) e ON true \
+     WHERE a.state = ANY($1) \
+       AND a.updated_at < now() - make_interval(secs => $2::float8) \
+       AND NOT EXISTS ( \
+           SELECT 1 FROM gwk.lease l \
+           WHERE l.id = a.worktree_lease_id AND l.state = 'held' \
+             AND l.expires_at IS NOT NULL \
+             AND NOT (",
+    lease_deadline_reached_sql!("l.expires_at"),
+    ") \
+       ) \
+     ORDER BY a.id \
+     LIMIT $3",
+);
+
 /// One pass: expire every lease whose TTL elapsed, and mark `unknown` every
 /// attempt it was backing that had not already reached a terminal or
 /// not-yet-live state — then every attempt no live lease is backing that has
@@ -181,20 +220,10 @@ pub async fn sweep_once_with(store: &PgEventStore, stale_after: Duration) -> Res
     // round trip per command.
     let issued_at = db_now(store).await?;
 
-    let expired: Vec<(String, i64, String)> = sqlx::query_as(concat!(
-        "SELECT l.id, l.version, e.project_id \
-         FROM gwk.lease l \
-         JOIN LATERAL ( \
-             SELECT project_id FROM gwk.event \
-             WHERE aggregate_type = 'lease' AND aggregate_id = l.id \
-             ORDER BY aggregate_version LIMIT 1 \
-         ) e ON true \
-         WHERE l.state = 'held' AND ",
-        lease_deadline_reached_sql!("l.expires_at"),
-    ))
-    .fetch_all(store.pool())
-    .await
-    .map_err(KernelError::Database)?;
+    let expired: Vec<(String, i64, String)> = sqlx::query_as(EXPIRED_LEASES_QUERY)
+        .fetch_all(store.pool())
+        .await
+        .map_err(KernelError::Database)?;
 
     for (lease_id, version, project_id) in expired {
         let version = version_of(version)?;
@@ -329,34 +358,13 @@ async fn sweep_stale_attempts(
     issued_at: &Timestamp,
     report: &mut SweepReport,
 ) -> Result<()> {
-    let rows: Vec<(String, i64, String, f64)> = sqlx::query_as(concat!(
-        "SELECT a.id, a.version, e.project_id, \
-                extract(epoch FROM now() - a.updated_at)::float8 \
-         FROM gwk.attempt a \
-         JOIN LATERAL ( \
-             SELECT project_id FROM gwk.event \
-             WHERE aggregate_type = 'attempt' AND aggregate_id = a.id \
-             ORDER BY aggregate_version LIMIT 1 \
-         ) e ON true \
-         WHERE a.state = ANY($1) \
-           AND a.updated_at < now() - make_interval(secs => $2::float8) \
-           AND NOT EXISTS ( \
-               SELECT 1 FROM gwk.lease l \
-               WHERE l.id = a.worktree_lease_id AND l.state = 'held' \
-                 AND l.expires_at IS NOT NULL \
-                 AND NOT (",
-        lease_deadline_reached_sql!("l.expires_at"),
-        ") \
-           ) \
-         ORDER BY a.id \
-         LIMIT $3",
-    ))
-    .bind(stale_state_names()?)
-    .bind(stale_after.as_secs_f64())
-    .bind(STALE_SWEEP_BATCH)
-    .fetch_all(store.pool())
-    .await
-    .map_err(KernelError::Database)?;
+    let rows: Vec<(String, i64, String, f64)> = sqlx::query_as(STALE_ATTEMPTS_QUERY)
+        .bind(stale_state_names()?)
+        .bind(stale_after.as_secs_f64())
+        .bind(STALE_SWEEP_BATCH)
+        .fetch_all(store.pool())
+        .await
+        .map_err(KernelError::Database)?;
 
     for (attempt_id, version, project_id, age_secs) in rows {
         let version = version_of(version)?;
@@ -556,6 +564,19 @@ mod tests {
         assert_eq!(
             LEASE_DEADLINE_REACHED_PREDICATE,
             "expires_at IS NOT NULL AND expires_at <= clock_timestamp()"
+        );
+    }
+
+    #[test]
+    fn both_sweep_queries_use_the_shared_deadline_predicate() {
+        let shared = lease_deadline_reached_sql!("l.expires_at");
+        assert!(
+            EXPIRED_LEASES_QUERY.contains(shared),
+            "expired-leases query must use the shared deadline predicate"
+        );
+        assert!(
+            STALE_ATTEMPTS_QUERY.contains(&format!("NOT ({shared})")),
+            "stale-attempts query must negate the shared deadline predicate"
         );
     }
 }
